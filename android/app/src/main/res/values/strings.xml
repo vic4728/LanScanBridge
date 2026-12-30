@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">LanScan Bridge</string>
+    <color name="bg">#0B1220</color>
+    <color name="ic_launcher_background">#0F3A42</color>
+</resources>

@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 350" width="350" height="350" role="img" aria-label="全息渐变扁平文档图标">
+  <title>全息渐变扁平文档图标</title>
+  <defs>
+    <!-- ===== 图形轮廓 ===== -->
+    <path id="doc-shape" d="
+      M 101.5 52.5
+      H 109.75
+      V 73.3
+      A 20 20 0 0 0 129.75 93.3
+      H 171.25
+      A 20 20 0 0 0 191.25 73.3
+      V 52.5
+      H 199.5
+      A 24.5 24.5 0 0 1 224 77
+      V 109.65
+      H 142.5
+      A 41 41 0 0 0 101.5 150.65
+      V 223.85
+      A 41 41 0 0 0 142.5 264.85
+      H 224
+      V 273
+      A 24.5 24.5 0 0 1 199.5 297.5
+      H 101.5
+      A 24.5 24.5 0 0 1 77 273
+      V 77
+      A 24.5 24.5 0 0 1 101.5 52.5
+      Z
+    "/>
+    <path id="tab-shape" d="
+      M 126 52.5
+      H 175
+      V 73
+      A 4 4 0 0 1 171 77
+      H 130
+      A 4 4 0 0 1 126 73
+      Z
+    "/>
+    <rect id="panel-shape" x="117.87" y="126" width="155.12" height="122.5" rx="24.5"/>
+
+    <!-- ===== 扁平配色渐变 ===== -->
+    <linearGradient id="doc-face" gradientUnits="userSpaceOnUse" x1="88" y1="58" x2="228" y2="292">
+      <stop offset="0" stop-color="#43D9FF"/>
+      <stop offset="0.25" stop-color="#3478FF"/>
+      <stop offset="0.52" stop-color="#4B4DFF"/>
+      <stop offset="0.78" stop-color="#7C3AED"/>
+      <stop offset="1" stop-color="#B24BF3"/>
+    </linearGradient>
+
+    <linearGradient id="tab-face" gradientUnits="userSpaceOnUse" x1="128" y1="54" x2="174" y2="77">
+      <stop offset="0" stop-color="#FFD36E"/>
+      <stop offset="0.46" stop-color="#FF8A4C"/>
+      <stop offset="1" stop-color="#FF4D8D"/>
+    </linearGradient>
+
+    <linearGradient id="panel-face" gradientUnits="userSpaceOnUse" x1="126" y1="128" x2="266" y2="250">
+      <stop offset="0" stop-color="#1D2A6B"/>
+      <stop offset="0.4" stop-color="#10173F"/>
+      <stop offset="0.75" stop-color="#0B0E2D"/>
+      <stop offset="1" stop-color="#23145C"/>
+    </linearGradient>
+
+    <linearGradient id="neon-bars" gradientUnits="userSpaceOnUse" x1="0" y1="146.45" x2="0" y2="228.04">
+      <stop offset="0" stop-color="#7DEBFF"/>
+      <stop offset="0.28" stop-color="#38BDF8"/>
+      <stop offset="0.58" stop-color="#4F8DFF"/>
+      <stop offset="0.82" stop-color="#7C6CFF"/>
+      <stop offset="1" stop-color="#B07CFF"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 文档主体：全息渐变 -->
+  <use href="#doc-shape" fill="url(#doc-face)"/>
+
+  <!-- 顶部夹扣：暖色渐变 -->
+  <use href="#tab-shape" fill="url(#tab-face)"/>
+
+  <!-- 前方玻璃面板：深色渐变 -->
+  <use href="#panel-shape" fill="url(#panel-face)"/>
+
+  <!-- 霓虹数据条：扁平渐变胶囊 -->
+  <g fill="url(#neon-bars)">
+    <rect x="142.31" y="146.45" width="16.4" height="81.59" rx="8.2"/>
+    <rect x="172.24" y="146.45" width="16.4" height="20.4" rx="8.2"/>
+    <rect x="172.24" y="179.07" width="16.4" height="48.97" rx="8.2"/>
+    <rect x="202.17" y="146.45" width="16.4" height="81.59" rx="8.2"/>
+    <rect x="232.10" y="146.45" width="16.4" height="81.59" rx="8.2"/>
+  </g>
+</svg>

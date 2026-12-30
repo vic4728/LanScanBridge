@@ -1,0 +1,28 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>LanScanBridge</AssemblyName>
+    <RootNamespace>LanScanBridge.App</RootNamespace>
+    <Version>1.0.0</Version>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <Product>LanScan Bridge</Product>
+    <Description>手机扫码枪后台接收端：局域网自动发现手机，以 USB HID 扫码枪键盘模式向当前窗口输入并自动回车。</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\app.ico" LogicalName="LanScanBridge.App.Assets.app.ico" />
+    <EmbeddedResource Include="Assets\app.png" LogicalName="LanScanBridge.App.Assets.app.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LanScanBridge.Core\LanScanBridge.Core.csproj" />
+  </ItemGroup>
+
+</Project>

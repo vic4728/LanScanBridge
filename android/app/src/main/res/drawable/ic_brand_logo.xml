@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- In-app brand logo converted 1:1 from the designer's vector source img/icon.svg (viewBox 0 0 350 350). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="350"
+    android:viewportHeight="350">
+    <path
+        android:pathData="M118.25,33.75h9.51v23.98c0,12.74,10.33,23.06,23.06,23.06h47.85c12.74,0,23.06-10.32,23.06-23.06v-23.98h9.51c15.6,0,28.25,12.65,28.25,28.25v37.65h-93.98c-26.11,0-47.28,21.17-47.28,47.28v84.4c0,26.11,21.17,47.28,47.28,47.28h93.98v9.4c0,15.6-12.65,28.25-28.25,28.25h-113.01c-15.6,0-28.25-12.65-28.25-28.25V62c0-15.6,12.65-28.25,28.25-28.25h.02Z"
+        android:strokeColor="#FFF2F2F2"
+        android:strokeWidth="3"
+        android:strokeMiterLimit="10">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="98.88"
+                android:startY="200.99"
+                android:endX="259.24"
+                android:endY="146.06">
+                <item android:color="#FF0066CC" android:offset="0" />
+                <item android:color="#FF6699FF" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#FFDD0044"
+        android:pathData="M146.5,33.75h56.5v23.64c0,2.55-2.07,4.61-4.61,4.61h-47.28c-2.55,0-4.61-2.06-4.61-4.61v-23.64Z" />
+    <path
+        android:fillColor="#FF99CCCC"
+        android:fillType="evenOdd"
+        android:pathData="M161.12,118.5h103.9c13.25,0,23.99,12.65,23.99,28.25v84.75c0,15.6-10.74,28.25-23.99,28.25h-103.9c-13.25,0-23.99-12.65-23.99-28.25v-84.75c0-15.6,10.74-28.25,23.99-28.25ZM169.09,142.08c4.43,0,8.03,4.23,8.03,9.46h0v75.17c0,5.22-3.59,9.46-8.03,9.46s-8.03-4.23-8.03-9.46v-75.17c0-5.22,3.59-9.46,8.03-9.46ZM198.39,142.08c4.43,0,8.03,4.23,8.03,9.46v4.61c0,5.22-3.6,9.45-8.03,9.45s-8.02-4.23-8.02-9.45v-4.61c0-5.22,3.59-9.46,8.03-9.46h0ZM198.39,179.69c4.43,0,8.03,4.23,8.03,9.46v37.56c0,5.22-3.6,9.45-8.03,9.45s-8.02-4.23-8.02-9.45v-37.56c0-5.22,3.59-9.46,8.03-9.46h0ZM227.69,142.08c4.43,0,8.03,4.23,8.03,9.46h0v75.17c0,5.22-3.59,9.46-8.03,9.46s-8.03-4.23-8.03-9.46v-75.17c0-5.22,3.59-9.46,8.03-9.46ZM256.99,142.08c4.43,0,8.03,4.23,8.03,9.46v75.17c0,5.22-3.6,9.45-8.03,9.45s-8.02-4.23-8.02-9.45v-75.17c0-5.22,3.59-9.46,8.03-9.46h0Z" />
+</vector>
