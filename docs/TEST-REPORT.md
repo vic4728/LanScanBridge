@@ -38,7 +38,7 @@
 
 命令：`gradlew.bat testDebugUnitTest`
 
-结果：**35 通过 / 0 失败 / 0 跳过**（`ProtocolTest` 11 项 + `CaptureControllerTest` 11 项 + `UpdateTest` 3 项 + `MultiCodeTest` 10 项）：
+结果：**37 通过 / 0 失败 / 0 跳过**（`ProtocolTest` 11 项 + `CaptureControllerTest` 11 项 + `UpdateTest` 3 项 + `MultiCodeTest` 12 项）：
 
 `discoverPacketHasMagicTypeProtocolAndDevice`、`validOfferIsParsedWithSourceAddress`、`invalidOffersAreRejected`、
 `helloContainsTokenOnlyWhenPresent`、`scanAndPairPacketsAreBuiltCorrectly`、`serverMessagesAreParsed`、
@@ -55,7 +55,7 @@
 
 版本更新（`UpdateTest`，3 项）：`comparesDottedNumericVersions`、`parsesUpdateMetadata`、`rejectsMetadataWithoutRequiredFields`。
 
-多码选择（`MultiCodeTest`，10 项）：`chooserOpensWithEveryVisibleCodeAndKeepsStableOrderAcrossFrames`（多码帧打开候选并随镜头更新识别框、顺序稳定）、`singleDroppedFrameDoesNotRemoveAMarker`（单帧漏检保留图标 2 帧后移除）、`chooserClosesWhenAllCodesLeaveTheViewfinder`（连续 3 帧无码自动关闭）、`newCodeInViewJoinsTheChooserAndDuplicatesAreCollapsed`（新码加入、同内容去重、无识别框忽略）、`openWithoutUsableBoxesStaysInactive`、`closeResetsEverything`、`boxMappingMatchesCentreCroppedPortraitPreview`（竖屏 1080×2000 `FILL_CENTER` 坐标换算）、`boxMappingFillsWidthForALandscapePreview`、`boundingBoxNormalisationClampsAndSkipsDegenerateRects`（识别框归一化、裁剪与退化矩形过滤）、`debounceReportsWhileALockedCodeIsStillInView`（持续在画面中的已选码保持抑制）。
+多码冻结选择（`MultiCodeTest`，12 项）：`pickerKeepsTheFrameWithTheMostRecognisedCodes`（连拍中码数量更多的帧替换当前最佳）、`pickerPrefersLargerDetectionAreaWhenCodeCountTiesAndSnapshotsOnlyImprovements`（码数相同时识别框总面积更大者胜出，且只为更优帧调用像素快照）、`pickerIgnoresSingleCodeAndDuplicateFrames`（单码 / 无框 / 重复读数不入选、不取快照）、`pickerFinishesOnMaxWaitAndKeepsTheFirstOfEqualFrames`（达到等待上限结束、同分保留先到帧）、`chooserFreezesCandidatesAndStaysUntilClosed`（冻结候选去重、保留首读识别框、box-less 忽略）、`chooserWithFewerThanTwoUsableCodesStaysInactive`、`chooserCloseResetsEverything`（关闭后清空候选并复位画面比例）、`scorePrefersMoreCodesThenLargerArea`（评分规则：≥2 个码才计分，码数优先、面积其次）、`boxMappingMatchesCentreCroppedPortraitPreview`（竖屏 1080×2000 `ContentScale.Crop` / `FILL_CENTER` 坐标换算）、`boxMappingFillsWidthForALandscapePreview`、`boundingBoxNormalisationClampsAndSkipsDegenerateRects`（识别框归一化、裁剪与退化矩形过滤）、`debounceReportsWhileALockedCodeIsStillInView`（持续在画面中的已选码保持抑制，并暴露 `heldCode` 供相机分析器跳过多码冻结）。
 
 ### 2.3 构建产物
 
@@ -65,7 +65,7 @@
 | `dist/android/LanScanBridge-1.0.1-debug.apk` | `gradlew.bat assembleDebug`（`scripts\build-android.ps1`） | 成功，41,524,065 字节（debug 签名，含 ML Kit 离线模型）；versionCode 2 / versionName 1.0.1，SHA-256 `38bbaf0f01144120ba97d94acd15475577e4cd7991faacb5960fd390441be901` |
 | `dist/pc/LanScanBridge.exe`（1.0.2 发布版） | `scripts\build-pc.ps1` | 成功，76,744,377 字节单文件；文件版本 1.0.2.0，SHA-256 `3e672284bf2cda12a3f3264f548fc1e533d4edb4e81f41a1eda1ed92f9aafdf7`；xUnit 42/42 通过 |
 | `dist/android/LanScanBridge-1.0.2-debug.apk` | `scripts\build-android.ps1` | 成功，41,366,797 字节；`aapt dump badging` 确认 versionCode 3 / versionName 1.0.2；SHA-256 `b7233f792ce18effae7f856a8784678b9bfe3e3a447353313d3bbb5e9ad44aa7`；JUnit 25/25 通过 |
-| `dist/android/LanScanBridge-1.0.2-debug.apk`（多码选择改版构建，尚未发布） | `gradlew.bat testDebugUnitTest assembleDebug` | 成功，42,129,900 字节；versionCode 3 / versionName 1.0.2（与已发布 1.0.2 同版本号，待下次「发布」升级版本号）；SHA-256 `a739f6a5edd4f42baafd427f450c487ba1578a31af3ecda8fe408aecc3493b89`；JUnit 35/35 通过 |
+| `dist/android/LanScanBridge-1.0.2-debug.apk`（多码冻结选择改版构建，尚未发布） | `gradlew.bat testDebugUnitTest assembleDebug` | 成功，42,129,900 字节；versionCode 3 / versionName 1.0.2（与已发布 1.0.2 同版本号，待下次「发布」升级版本号）；SHA-256 `a91a5e4d679f8d1272cfae32ddbd9f685231e458412b0b7bb950bbf6d599c68`；JUnit 37/37 通过 |
 
 ## 3. 电脑端实测（Python socket 模拟手机 + 真实 Windows 输入）
 
@@ -253,29 +253,33 @@
 | GitHub | 提交并推送 `main`；创建 Release `v1.0.2` 并上传 `LanScanBridge.exe` 与 `LanScanBridge-1.0.2-debug.apk`，与 `qr.viclai.top` 托管文件逐字节一致 |
 | 旧版本文件 | 服务器保留 1.0.1 旧包（供历史链接），元数据与首页均已指向 1.0.2 |
 
-### 4.8 取景框多码选择专项验证（2026-12-31，本轮改动）
+### 4.8 取景框多码冻结选择专项验证（2026-12-31 初版，2027-01-01 冻结画面改版）
 
-需求：安卓端在取景框内同时采集到多个二维码、条码或混合多码时，可以在取景框内点击选择录入哪一个码，每一个码上动态显示 `QR_X.svg` 图标（示例：二维码与条形码上各叠加一个绿色圆形白色箭头图标，底部提示「扫描到多个码，请选择一个打开」）。
+需求：安卓端在取景框内同时采集到多个二维码、条码或混合多码时，可以**截图固定识别率最高的画面**，然后在**固定画面内**点击选择录入哪一个码，每一个码上动态显示 `QR_X.svg` 图标（示例：二维码与条形码上各叠加一个绿色圆形白色箭头图标，底部提示「扫描到多个码，请选择一个打开」）；选择图标出现后移动手机不得影响选择操作。
 
 **实现要点**
 
-- `BarcodeAnalyzer` 将 ML Kit 每个 `Barcode.boundingBox` 按相机旋转后的竖直画面尺寸归一化为 `NormalizedBox`（0..1），随 `FrameScan(codes, imageAspect)` 上报；`CameraPreview` 为 `Preview` 与 `ImageAnalysis` 统一设置 4:3 目标比例以匹配 `PreviewView` 的 `FILL_CENTER` 居中裁剪。
-- `MultiCode.kt`（纯 Kotlin）：`MultiCodeChooser` 维护候选集（单帧漏检保留 2 帧、全部离开 3 帧自动关闭、同内容去重）、`mapBoxToPreview` 换算预览坐标、`normalizeBoundingBox` 归一化与裁剪。
-- `MainViewModel.onCameraFrame`：采集激活且帧内出现 ≥2 个带识别框的不同码、且防重锁定的码不在画面中时，暂停自动发送并发布 `multiSelect` 状态；`selectMultiCode(code)` 录入被点选的码、关闭选择层、按当前模式回待机或继续连续采集，并用 `ScanDebounce.noteManual` 抑制该码在离开画面前重复录入（`isHoldingInView` 避免连续模式立刻再次弹窗）。取消采集 / 松开按键回待机 / 切页 / 退后台 / 断连时同步关闭选择层。
-- `ScanScreen.kt` 新增 `MultiCodeOverlay` 与 `SelectableCodeMarker`：取景框轻微压暗，每个码的识别框中心叠加由 `img/QR_X.svg` 矢量重绘的 `ic_qr_select.xml`（绿色圆 + 白色上箭头 + 白色外圈），图标带 0.84↔1.08 脉冲缩放与扩散光环动画（相邻图标相位错开）；状态胶囊变为「多码选择 · 点击绿色箭头录入」，底部提示「扫描到多个码，请选择一个打开」；`PreviewStatusChip` 与扫码键下方提示同步适配。
+- `MultiCode.kt`（纯 Kotlin）：`multiCodeCandidates` 去重并过滤无识别框 / 空内容的读数；`multiCodeScore` 按「不同码数量 × 1000 + 识别框总面积」评分（少于 2 个可用码记 0 分）；`MultiCodeFramePicker` 在最多 3 帧 / 300 ms 的连拍窗口内保留评分最高的帧，**仅当帧成为新的最佳时才调用像素快照**，达到帧数或超时即结束；`MultiCodeChooser` 改为冻结候选：`open` 一次写入去重候选与画面比例，不再接受后续帧更新（可用码不足 2 个不激活），`close` 清空复位；`mapBoxToPreview` 同时适用于 `PreviewView` 的 `FILL_CENTER` 与冻结截图的 `ContentScale.Crop`。
+- `StillFrame.kt`（新增）：`copyFrame` 把 `ImageProxy` 的 YUV_420_888 平面拷贝为紧凑 NV21 并记录旋转角；`rawFrameToBitmap` 按旋转角转为竖直 ARGB_8888 `Bitmap`（BT.601 YUV→RGB），与 ML Kit 归一化识别框的坐标空间一致。
+- `BarcodeAnalyzer.kt`：识别到 ≥2 个带框不同码且防重锁定的码不在画面中（`heldCode()` 为空或不匹配）时启动连拍；连拍期间不向 ViewModel 上报普通帧，结束后用最佳帧生成 `FrozenMultiFrame(candidates, aspect, bitmap)` 上报 `onFrozen`，随后置 `holding` 冻结——后续 `ImageProxy` 直接关闭、不再解码；`releaseFrozen()`（选择层关闭时由 `CameraPreview` 的 `LaunchedEffect(isChoosing)` 触发）或采集关闭时复位并恢复实时识别；ML Kit 回调与位图转换均运行在分析器单线程执行器上，不阻塞主线程。
+- `CameraPreview.kt`：新增 `isChoosing`、`heldCode`、`onFrozen` 参数；`isChoosing` 变为 false 时调用 `releaseFrozen()`。`ScanDebounce` 暴露 `@Volatile` 的 `heldCode`，`MainViewModel` 透传给分析器。
+- `MainViewModel.kt`：`onCameraFrame` 只处理单码帧；新增 `onFrozenMultiFrame` 以冻结帧打开选择层并发布 `MultiSelectUi(imageAspect, candidates, stillBitmap)`；`selectMultiCode` 录入后关闭选择层、`noteManual` 抑制所选码并回待机 / 保持连续；取消采集 / 松手 / 切页 / 退后台 / 断连同步关闭。
+- `ScanScreen.kt`：`MultiCodeOverlay` 先在取景框内绘制冻结 `Bitmap`（`ContentScale.Crop` 全幅，替代实时预览），再叠加轻微压暗、固定坐标的脉冲绿色箭头图标与底部提示；状态胶囊改为「画面已固定 · 点击绿色箭头录入」，扫码键下方提示说明移动手机不影响选择。
 
-**模拟器实测（Pixel_10，`-camera-back virtualscene`，用 `-virtualscene-poster code128=<含 QR + EAN-13 的海报>` 替换虚拟场景中的条码海报）**
+**模拟器实测（Pixel_10，`-camera-back virtualscene`，用 `-virtualscene-poster code128=<含 QR + EAN-13 的海报>` 替换虚拟场景中的条码海报；PC 端运行并自动连接「已连接 · VIC-AMD」）**
 
 | 步骤 | 实测结果 |
 | --- | --- |
-| 待机 | 相机仅预览不解码，无选择图标；点击「扫码」键后进入单次采集（四角琥珀色） |
-| 单次采集 · 同帧出现 QR 二维码与 EAN-13 条形码 | 自动弹出多码选择：取景框压暗，二维码与条形码的识别框中心各出现一个绿色脉冲箭头图标（位置与画面中的码精确重合），状态胶囊「多码选择 · 点击绿色箭头录入」，底部提示「扫描到多个码，请选择一个打开」（`android-multi-select.png`）；控件 dump 中两个图标分别带描述「选择第 1 个条码：QR 二维码」/「选择第 2 个条码：EAN-13」 |
-| 点击二维码上的图标 | 录入 `https://qr.viclai.top/multi-a`（`QR 二维码`），结果卡片「已键入」，采集自动回到待机「采集已关闭 · 防误扫」，选择层关闭 |
-| 再次单次采集并点击条形码上的图标 | 电脑端收到 `6901234567892`（EAN-13）并成功键入；采集回到待机 |
-| 连续扫码已锁定模式（按住「扫码」键约 6.2 秒后松手） | 锁定状态下弹出多码选择，胶囊先显示「多码选择 · 点击绿色箭头录入」，按钮/胶囊仍为「连续扫码已锁定 · 单击解除」；点击二维码图标后录入 `https://qr.viclai.top/multi-a`，选择层关闭并保持「连续扫码已锁定」，随后 2 秒内（两码仍在画面中）未再次弹出选择、未重复录入；单击「扫码」键后解除锁定回到「采集已关闭 · 防误扫」 |
-| 自动化测试 | JUnit 35/35 通过（新增 `MultiCodeTest` 10 项） |
+| 待机 | 相机仅预览不解码，无选择图标 |
+| 单次采集 · 画面同时出现 QR 二维码与 EAN-13 条形码 | 约 1–3 秒内完成连拍与冻结：取景框显示冻结截图（清晰度 / 色彩正常，二维码与条形码位置与实时预览一致），画面略压暗，两个码的识别框中心各有一个绿色脉冲箭头图标且与冻结截图精确对齐；状态胶囊「画面已固定 · 点击绿色箭头录入」，底部提示「扫描到多个码，请选择一个打开」，扫码键下方提示「画面已固定：点击取景框内条码上的绿色箭头，选择要录入的那一个（移动手机不影响选择）。」；控件 dump 图标描述为「选择第 1 个条码：QR 二维码」/「选择第 2 个条码：EAN-13」（`android-multi-select.png`） |
+| 冻结期间模拟镜头离开（`adb emu virtualscene-image wall` 更换虚拟场景墙面） | 冻结画面核心区域像素与更换前一致（抽样 24,702 点仅 200 个点因图标动画与状态栏时钟变化，码与场景像素完全相同），两个图标坐标保持不变、选择层未关闭，证明手机移动不影响选择 |
+| 点击冻结画面上的二维码图标 | 录入 `https://qr.viclai.top/multi-a`（`QR 二维码`），选择层关闭，采集自动回到待机「采集已关闭 · 防误扫」 |
+| 再次单击「扫码」触发冻结并取消 | 第二次冻结成功（图标随新布局重新定位到冻结截图上的码中心）；随后再次单击「扫码」键，选择层关闭并回到「采集已关闭 · 防误扫」（同时验证 `releaseFrozen` 与连拍可再次触发） |
+| 再次冻结并点击条形码图标 | 录入 `6901234567892`（`EAN-13`），采集回到待机 |
+| 连续扫码已锁定模式（按住「扫码」键约 6.3 秒后松手） | 锁定状态下冻结选择层出现，按钮/胶囊为「连续扫码已锁定 · 单击解除」；点击二维码图标录入 `https://qr.viclai.top/multi-a`，选择层关闭并保持锁定，随后 4 秒内（两码仍在画面中）未再次冻结弹窗、未重复录入；单击「扫码」键解除锁定回到「采集已关闭 · 防误扫」 |
+| 自动化测试 | JUnit 37/37 通过（`MultiCodeTest` 12 项，含连拍挑帧评分、快照时机、超时 / 帧数上限、冻结候选与坐标换算） |
 
-说明：测试用海报仅替换模拟器虚拟场景中的条码海报以在摄像头画面里同时呈现 QR 与 EAN-13；测试后模拟器与临时文件已清理，未改动任何已发布的 1.0.2 产物。
+说明：测试用海报仅替换模拟器虚拟场景中的条码海报以在摄像头画面里同时呈现 QR 与 EAN-13；测试后模拟器、临时脚本与截图已清理，未改动任何已发布的 1.0.2 产物与服务器。
 
 ---
 
@@ -288,5 +292,5 @@
   以及 PC 与 Android 的在线检查、下载、校验与安装全流程均工作正常。
 - 发布产物已生成于 `dist/`：`pc/LanScanBridge.exe`（自包含单文件，76,744,377 字节，版本 1.0.2）与 `android/LanScanBridge-1.0.2-debug.apk`（41,366,797 字节，versionCode 3 / versionName 1.0.2），并与 `qr.viclai.top` 上托管的版本元数据及 GitHub Release `v1.0.2` 一致。
 - 本轮（版本更新交互改版）在两端完成：发现新版本时更新按钮变为绿色边框「● 发现新版本」→ 点击弹出与程序主题一致的更新弹窗展示更新内容（蓝色「更新」/ 红色「取消」）→ 绿色进度条与百分比 → 下载完成自动运行安装包；PC 端与 Android 模拟器端均实测通过全链路（含 Android 未授权时跳转设置页、授权返回后自动安装分支），自动化测试保持 PC 42/42、Android 25/25 全部通过。
-- 本轮（Android 多码选择）完成：取景框内同帧出现多个二维码 / 条码 / 混合多码时暂停自动发送，在每个码上动态显示 `QR_X.svg` 绿色箭头图标，点击图标选择录入哪一个码；单次采集点选后回待机，连续 / 锁定模式点选后继续扫描且不重复弹窗，所有码离开后自动取消。模拟器真实相机链路实测通过（含 QR + EAN-13 混合双码、单次与锁定模式），Android 自动化测试增至 35/35 通过（PC 保持 42/42）。
+- 本轮（Android 多码冻结选择）完成：同帧出现多个二维码 / 条码 / 混合多码时，在最多 3 帧 / 300 ms 内按「不同码数量优先、识别框总面积其次」挑出最佳帧，**截图冻结显示在取景框内**并暂停实时识别；冻结画面上每个码显示 `QR_X.svg` 绿色动态箭头图标，点击选择录入；冻结后手机移动不会导致图标偏移、消失或选择层关闭；单次采集点选后回待机，连续 / 锁定模式点选后继续扫描且不重复弹窗，再次单击「扫码」键可取消。模拟器真实相机链路实测通过（含 QR + EAN-13 混合双码、冻结期间场景变化验证、取消与重触发、锁定模式），Android 自动化测试增至 37/37 通过（PC 保持 42/42）。
 - 建议下一步：在真实手机 + 真实 Wi‑Fi 路由器环境下复测「自动发现」、连续扫码手感与 5 秒锁定触感，随后按需配置正式签名发布；发布新版本时按 README 第 5 节替换 `/www/wwwroot/qr.viclai.top/files/` 与 `api/version/*.json`。

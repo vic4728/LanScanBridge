@@ -1,10 +1,13 @@
 package com.lanscan.bridge
 
 import com.lanscan.bridge.scanner.MultiCodeChooser
+import com.lanscan.bridge.scanner.MultiCodeFramePicker
 import com.lanscan.bridge.scanner.NormalizedBox
 import com.lanscan.bridge.scanner.ScanDebounce
 import com.lanscan.bridge.scanner.ScannedCode
 import com.lanscan.bridge.scanner.mapBoxToPreview
+import com.lanscan.bridge.scanner.multiCodeCandidates
+import com.lanscan.bridge.scanner.multiCodeScore
 import com.lanscan.bridge.scanner.normalizeBoundingBox
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,103 +19,140 @@ import org.junit.Test
 class MultiCodeTest {
     private val qrBox = NormalizedBox(0.05f, 0.30f, 0.25f, 0.50f)
     private val barBox = NormalizedBox(0.45f, 0.35f, 0.90f, 0.55f)
+    private val pdfBox = NormalizedBox(0.60f, 0.60f, 0.80f, 0.80f)
+    private val bigQrBox = NormalizedBox(0.02f, 0.20f, 0.42f, 0.60f)
+    private val bigBarBox = NormalizedBox(0.45f, 0.20f, 0.98f, 0.70f)
 
     @Test
-    fun chooserOpensWithEveryVisibleCodeAndKeepsStableOrderAcrossFrames() {
-        val chooser = MultiCodeChooser()
-        chooser.open(
-            listOf(ScannedCode("QR-1", "QR_CODE", qrBox), ScannedCode("BAR-1", "EAN_13", barBox)),
-            0.75f,
+    fun pickerKeepsTheFrameWithTheMostRecognisedCodes() {
+        val picker = MultiCodeFramePicker<String>(maxFrames = 4, maxWaitMs = 500)
+        picker.start(0L)
+        assertTrue(picker.consider(listOf(ScannedCode("QR-1", "QR_CODE", qrBox), ScannedCode("BAR-1", "EAN_13", barBox)), 0.75f, 10L) { "two" })
+        assertTrue(
+            picker.consider(
+                listOf(
+                    ScannedCode("QR-1", "QR_CODE", qrBox),
+                    ScannedCode("BAR-1", "EAN_13", barBox),
+                    ScannedCode("PDF-1", "PDF_417", pdfBox),
+                ),
+                0.75f,
+                40L,
+            ) { "three" }
         )
-        assertTrue(chooser.active)
-        assertEquals(0.75f, chooser.imageAspect)
-        assertEquals(listOf("QR-1", "BAR-1"), chooser.candidates.map { it.code })
+        // A later frame with fewer codes must not replace the three-code frame.
+        assertTrue(picker.consider(listOf(ScannedCode("QR-1", "QR_CODE", qrBox), ScannedCode("BAR-1", "EAN_13", barBox)), 0.75f, 80L) { "two-again" })
 
-        // Camera moves: boxes follow the codes, order stays the same even if ML Kit swaps them.
-        val movedQr = NormalizedBox(0.08f, 0.32f, 0.28f, 0.52f)
-        val movedBar = NormalizedBox(0.40f, 0.36f, 0.85f, 0.56f)
-        assertTrue(chooser.onFrame(listOf(ScannedCode("BAR-1", "EAN_13", movedBar), ScannedCode("QR-1", "QR_CODE", movedQr)), 0.75f))
-        assertEquals(listOf("QR-1", "BAR-1"), chooser.candidates.map { it.code })
-        assertEquals(movedQr, chooser.candidates[0].box)
-        assertEquals(movedBar, chooser.candidates[1].box)
+        val picked = picker.finish()
+        assertNotNull(picked)
+        assertEquals(listOf("QR-1", "BAR-1", "PDF-1"), picked!!.candidates.map { it.code })
+        assertEquals("three", picked.payload)
+        assertFalse(picker.active)
     }
 
     @Test
-    fun singleDroppedFrameDoesNotRemoveAMarker() {
-        val chooser = MultiCodeChooser()
-        chooser.open(
-            listOf(ScannedCode("QR-1", "QR_CODE", qrBox), ScannedCode("BAR-1", "EAN_13", barBox)),
-            0.75f,
+    fun pickerPrefersLargerDetectionAreaWhenCodeCountTiesAndSnapshotsOnlyImprovements() {
+        val picker = MultiCodeFramePicker<String>(maxFrames = 5, maxWaitMs = 500)
+        var snapshots = 0
+        picker.start(0L)
+        // Two codes with small boxes.
+        assertTrue(picker.consider(listOf(ScannedCode("QR-1", "QR_CODE", qrBox), ScannedCode("BAR-1", "EAN_13", barBox)), 0.75f, 10L) {
+            snapshots += 1
+            "small"
+        })
+        // Same two codes, larger boxes (closer / sharper): higher score replaces the best.
+        assertTrue(
+            picker.consider(
+                listOf(ScannedCode("QR-1", "QR_CODE", bigQrBox), ScannedCode("BAR-1", "EAN_13", bigBarBox)),
+                0.75f,
+                20L,
+            ) {
+                snapshots += 1
+                "big"
+            }
         )
-        // One frame only reports BAR-1; QR-1 lingers at its last box.
-        assertTrue(chooser.onFrame(listOf(ScannedCode("BAR-1", "EAN_13", barBox)), 0.75f))
-        assertEquals(listOf("QR-1", "BAR-1"), chooser.candidates.map { it.code })
-        assertEquals(qrBox, chooser.candidates[0].box)
+        // Worse frame: no pixel snapshot is taken.
+        assertTrue(picker.consider(listOf(ScannedCode("QR-1", "QR_CODE", qrBox), ScannedCode("BAR-1", "EAN_13", barBox)), 0.75f, 30L) {
+            snapshots += 1
+            "worse"
+        })
 
-        // Missing for more than MAX_MISSED_FRAMES frames drops it.
-        assertTrue(chooser.onFrame(listOf(ScannedCode("BAR-1", "EAN_13", barBox)), 0.75f))
-        assertTrue(chooser.onFrame(listOf(ScannedCode("BAR-1", "EAN_13", barBox)), 0.75f))
-        assertTrue(chooser.onFrame(listOf(ScannedCode("BAR-1", "EAN_13", barBox)), 0.75f))
-        assertEquals(listOf("BAR-1"), chooser.candidates.map { it.code })
+        val picked = picker.finish()
+        assertEquals("big", picked!!.payload)
+        assertEquals(2, snapshots)
+        assertEquals(listOf("QR-1", "BAR-1"), picked.candidates.map { it.code })
     }
 
     @Test
-    fun chooserClosesWhenAllCodesLeaveTheViewfinder() {
-        val chooser = MultiCodeChooser(emptyFramesToDismiss = 3)
-        chooser.open(
-            listOf(ScannedCode("QR-1", "QR_CODE", qrBox), ScannedCode("BAR-1", "EAN_13", barBox)),
-            0.75f,
+    fun pickerIgnoresSingleCodeAndDuplicateFrames() {
+        val picker = MultiCodeFramePicker<String>(maxFrames = 2, maxWaitMs = 100)
+        var snapshots = 0
+        picker.start(100L)
+        assertTrue(picker.consider(listOf(ScannedCode("NO-BOX", "CODE_128", null)), 0.75f, 105L) {
+            snapshots += 1
+            "boxless"
+        })
+        // A duplicate reading collapses to one usable code, so it is not a multi-code frame.
+        assertFalse(
+            picker.consider(
+                listOf(ScannedCode("QR-1", "QR_CODE", qrBox), ScannedCode("QR-1", "QR_CODE", barBox)),
+                0.75f,
+                110L,
+            ) {
+                snapshots += 1
+                "duplicate"
+            }
         )
-        // A couple of empty frames (e.g. camera shake) keep the chooser open.
-        assertTrue(chooser.onFrame(emptyList(), 0.75f))
-        assertTrue(chooser.onFrame(emptyList(), 0.75f))
-        assertTrue(chooser.active)
-        // Third empty frame dismisses it.
-        assertFalse(chooser.onFrame(emptyList(), 0.75f))
-        assertFalse(chooser.active)
-        assertTrue(chooser.candidates.isEmpty())
-        // Further frames stay inactive.
-        assertFalse(chooser.onFrame(listOf(ScannedCode("QR-1", "QR_CODE", qrBox)), 0.75f))
+        assertNull(picker.finish())
+        assertEquals(0, snapshots)
     }
 
     @Test
-    fun newCodeInViewJoinsTheChooserAndDuplicatesAreCollapsed() {
+    fun pickerFinishesOnMaxWaitAndKeepsTheFirstOfEqualFrames() {
+        val picker = MultiCodeFramePicker<String>(maxFrames = 5, maxWaitMs = 300)
+        picker.start(1_000L)
+        val frame = listOf(ScannedCode("QR-1", "QR_CODE", qrBox), ScannedCode("BAR-1", "EAN_13", barBox))
+        assertTrue(picker.consider(frame, 0.75f, 1_050L) { "one" })
+        assertTrue(picker.consider(frame, 0.75f, 1_299L) { "two" })
+        assertFalse(picker.isComplete(1_299L))
+        assertTrue(picker.isComplete(1_300L))
+
+        // Equal scores do not replace the current best; the window still ends at the deadline.
+        val picked = picker.finish()
+        assertEquals("one", picked!!.payload)
+        assertFalse(picker.active)
+    }
+
+    @Test
+    fun chooserFreezesCandidatesAndStaysUntilClosed() {
         val chooser = MultiCodeChooser()
         chooser.open(
             listOf(
                 ScannedCode("QR-1", "QR_CODE", qrBox),
                 ScannedCode("QR-1", "QR_CODE", barBox),
+                ScannedCode("BAR-1", "EAN_13", pdfBox),
                 ScannedCode("NO-BOX", "CODE_128", null),
             ),
             0.75f,
         )
-        assertEquals(listOf("QR-1"), chooser.candidates.map { it.code })
         assertTrue(chooser.active)
-
-        val third = NormalizedBox(0.60f, 0.60f, 0.80f, 0.80f)
-        assertTrue(
-            chooser.onFrame(
-                listOf(
-                    ScannedCode("QR-1", "QR_CODE", qrBox),
-                    ScannedCode("BAR-1", "EAN_13", barBox),
-                    ScannedCode("PDF-1", "PDF_417", third),
-                ),
-                0.75f,
-            )
-        )
-        assertEquals(listOf("QR-1", "BAR-1", "PDF-1"), chooser.candidates.map { it.code })
+        assertEquals(0.75f, chooser.imageAspect)
+        assertEquals(listOf("QR-1", "BAR-1"), chooser.candidates.map { it.code })
+        // The first reading's box wins for duplicates; box-less readings never become markers.
+        assertEquals(qrBox, chooser.candidates[0].box)
+        assertEquals(pdfBox, chooser.candidates[1].box)
+        assertEquals(2, chooser.candidates.size)
     }
 
     @Test
-    fun openWithoutUsableBoxesStaysInactive() {
+    fun chooserWithFewerThanTwoUsableCodesStaysInactive() {
         val chooser = MultiCodeChooser()
-        chooser.open(listOf(ScannedCode("NO-BOX", "CODE_128", null)), 0.75f)
+        chooser.open(listOf(ScannedCode("QR-1", "QR_CODE", qrBox), ScannedCode("NO-BOX", "CODE_128", null)), 0.75f)
         assertFalse(chooser.active)
         assertTrue(chooser.candidates.isEmpty())
     }
 
     @Test
-    fun closeResetsEverything() {
+    fun chooserCloseResetsEverything() {
         val chooser = MultiCodeChooser()
         chooser.open(
             listOf(ScannedCode("QR-1", "QR_CODE", qrBox), ScannedCode("BAR-1", "EAN_13", barBox)),
@@ -121,7 +161,36 @@ class MultiCodeTest {
         chooser.close()
         assertFalse(chooser.active)
         assertTrue(chooser.candidates.isEmpty())
-        assertFalse(chooser.onFrame(emptyList(), 0.75f))
+        assertEquals(3f / 4f, chooser.imageAspect)
+    }
+
+    @Test
+    fun scorePrefersMoreCodesThenLargerArea() {
+        assertEquals(0f, multiCodeScore(listOf(ScannedCode("QR-1", "QR_CODE", qrBox))), 0.0001f)
+
+        val two = multiCodeScore(listOf(ScannedCode("QR-1", "QR_CODE", qrBox), ScannedCode("BAR-1", "EAN_13", barBox)))
+        val three = multiCodeScore(
+            listOf(
+                ScannedCode("QR-1", "QR_CODE", qrBox),
+                ScannedCode("BAR-1", "EAN_13", barBox),
+                ScannedCode("PDF-1", "PDF_417", pdfBox),
+            )
+        )
+        val bigger = multiCodeScore(
+            listOf(ScannedCode("QR-1", "QR_CODE", bigQrBox), ScannedCode("BAR-1", "EAN_13", bigBarBox))
+        )
+        assertTrue(three > two)
+        assertTrue(bigger > two)
+
+        val candidates = multiCodeCandidates(
+            listOf(
+                ScannedCode("QR-1", "QR_CODE", qrBox),
+                ScannedCode("QR-1", "QR_CODE", barBox),
+                ScannedCode("BAR-1", "EAN_13", barBox),
+                ScannedCode("NO-BOX", "CODE_128", null),
+            )
+        )
+        assertEquals(listOf("QR-1", "BAR-1"), candidates.map { it.code })
     }
 
     @Test
@@ -177,14 +246,20 @@ class MultiCodeTest {
     @Test
     fun debounceReportsWhileALockedCodeIsStillInView() {
         val debounce = ScanDebounce(intervalMs = 1_500)
+        assertNull(debounce.heldCode)
         assertFalse(debounce.isHoldingInView(listOf("A")))
         assertEquals("A", debounce.onFrame(listOf("A"), 1_000))
+        assertEquals("A", debounce.heldCode)
         assertTrue(debounce.isHoldingInView(listOf("A", "B")))
         assertFalse(debounce.isHoldingInView(listOf("B")))
 
         // Selecting B from the chooser locks B just like a normal accepted scan.
         debounce.noteManual("B", 1_100)
+        assertEquals("B", debounce.heldCode)
         assertTrue(debounce.isHoldingInView(listOf("B", "C")))
         assertNull(debounce.onFrame(listOf("B", "C"), 1_200))
+
+        debounce.reset()
+        assertNull(debounce.heldCode)
     }
 }

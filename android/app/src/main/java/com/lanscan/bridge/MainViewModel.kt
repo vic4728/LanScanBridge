@@ -2,6 +2,7 @@ package com.lanscan.bridge
 
 import android.app.Application
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.Settings
 import android.util.Log
@@ -22,9 +23,10 @@ import com.lanscan.bridge.net.UpdateInfo
 import com.lanscan.bridge.scanner.CaptureController
 import com.lanscan.bridge.scanner.CaptureMode
 import com.lanscan.bridge.scanner.FrameScan
+import com.lanscan.bridge.scanner.FrozenMultiFrame
 import com.lanscan.bridge.scanner.MultiCodeChooser
-import com.lanscan.bridge.scanner.MultiSelectUi
 import com.lanscan.bridge.scanner.ScanDebounce
+import com.lanscan.bridge.scanner.ScannedCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -50,6 +52,17 @@ data class LastScanUi(
     val status: String,
     val message: String?,
     val timestamp: Long,
+)
+
+/**
+ * Frozen still frame shown while several codes are visible. [stillBitmap] is the captured frame
+ * the [candidates] (and their boxes) belong to; markers are positioned against it and never
+ * follow live camera frames, so moving the phone does not disturb the selection.
+ */
+data class MultiSelectUi(
+    val imageAspect: Float,
+    val candidates: List<ScannedCode>,
+    val stillBitmap: Bitmap?,
 )
 
 data class UiEvent(
@@ -86,6 +99,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val debounce = ScanDebounce(settingsStore.duplicateIntervalMs)
     private val capture = CaptureController()
     private val chooser = MultiCodeChooser()
+
+    /** The code currently held in view by [debounce]; the camera analyzer must not freeze multi-code frames containing it. */
+    val heldCode: String?
+        get() = debounce.heldCode
 
     private val _captureMode = MutableStateFlow(CaptureMode.IDLE)
     val captureMode: StateFlow<CaptureMode> = _captureMode.asStateFlow()
@@ -330,27 +347,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * Entry point for analysed camera frames. Frames are dropped entirely while capture is idle,
      * so aiming the camera at a barcode never sends anything until the capture key is used.
      *
-     * When a frame shows two or more distinct codes at once, nothing is sent automatically:
-     * [MultiCodeChooser] takes over, the viewfinder shows a tappable marker on every code and
-     * [selectMultiCode] submits the one the user taps. Single-code frames keep the previous
-     * behaviour: [ScanDebounce] emits a code once while it stays in view and only re-arms after
-     * it has been gone for the configured interval.
+     * Several codes in one frame never reach this method: the analyzer freezes the best frame of
+     * a short multi-code burst and hands it over through [onFrozenMultiFrame], after which live
+     * frames pause until the user picks a code ([selectMultiCode]) or the selection is dismissed.
+     * Single-code frames keep the previous behaviour: [ScanDebounce] emits a code once while it
+     * stays in view and only re-arms after it has been gone for the configured interval.
      */
     fun onCameraFrame(frame: FrameScan) {
         if (!capture.isActive) return
-        if (chooser.active) {
-            val stillChoosing = chooser.onFrame(frame.codes, frame.imageAspect)
-            publishChooser()
-            if (!stillChoosing) debounce.reset()
-            return
-        }
+        if (chooser.active) return
         val codes = frame.codes.map { it.code }
-        val distinct = frame.codes.filter { it.box != null }.distinctBy { it.code }
-        if (distinct.size >= 2 && !debounce.isHoldingInView(codes)) {
-            chooser.open(distinct, frame.imageAspect)
-            publishChooser()
-            return
-        }
         val accepted = debounce.onFrame(codes, System.currentTimeMillis()) ?: return
         val match = frame.codes.firstOrNull { it.code == accepted } ?: return
         capture.onDetectionAccepted()
@@ -359,10 +365,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * The user tapped the marker of [code] in the viewfinder while several codes were visible.
+     * The analyzer froze the best still frame of a short burst that showed several codes. Opens the
+     * frozen selection overlay: the still picture and its markers stay fixed no matter how the
+     * phone moves; only the user picking a marker (or cancelling capture) ends it.
+     */
+    fun onFrozenMultiFrame(frozen: FrozenMultiFrame) {
+        if (!capture.isActive || chooser.active) return
+        chooser.open(frozen.candidates, frozen.imageAspect)
+        if (!chooser.active) return
+        _multiSelect.value = MultiSelectUi(chooser.imageAspect, chooser.candidates, frozen.bitmap)
+    }
+
+    /**
+     * The user tapped the marker of [code] on the frozen still while several codes were visible.
      * Submits that code, then single capture disarms (continuous/locked capture keeps running)
      * and the chosen code is suppressed until it leaves the view, so the same selection is not
-     * immediately offered or sent again.
+     * immediately sent again or offered again while the codes remain in view.
      */
     fun selectMultiCode(code: String) {
         if (!chooser.active) return
@@ -372,14 +390,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         capture.onDetectionAccepted()
         _captureMode.value = capture.mode
         onBarcodeDetected(picked.code, picked.format, manual = false)
-    }
-
-    private fun publishChooser() {
-        _multiSelect.value = if (chooser.active) {
-            MultiSelectUi(chooser.imageAspect, chooser.candidates)
-        } else {
-            null
-        }
     }
 
     private fun closeChooser() {

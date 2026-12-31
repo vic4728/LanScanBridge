@@ -10,6 +10,7 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -19,30 +20,48 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Live back-camera preview plus barcode analysis. Barcode callbacks are marshalled onto the main
  * thread. [isActive] gates the analysis so frames are only decoded while capture is enabled;
  * camera failures (no permission, missing camera) are swallowed so the host screen keeps working
  * for manual entry. Preview and analysis share the same 4:3 aspect ratio so barcode boxes map
- * straight onto the centre-cropped preview used for the multi-code selection markers.
+ * straight onto the centre-cropped preview / frozen still used for the multi-code selection
+ * markers.
+ *
+ * When several codes are detected the analyzer freezes the best frame and reports it through
+ * [onFrozen]; while [isChoosing] is true the frozen still is on screen and live decoding pauses.
+ * Returning [isChoosing] to false (selection completed or dismissed) releases the still so live
+ * scanning resumes. [heldCode] is the code the scan debounce currently keeps suppressed; frames
+ * containing it must not open the multi-code still again.
  */
 @Composable
 fun CameraPreview(
     modifier: Modifier = Modifier,
     isActive: () -> Boolean,
+    isChoosing: Boolean,
+    heldCode: () -> String?,
     onFrame: (FrameScan) -> Unit,
+    onFrozen: (FrozenMultiFrame) -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnFrame by rememberUpdatedState(onFrame)
+    val currentOnFrozen by rememberUpdatedState(onFrozen)
     val currentIsActive by rememberUpdatedState(isActive)
+    val currentHeldCode by rememberUpdatedState(heldCode)
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    val analyzerRef = remember { AtomicReference<BarcodeAnalyzer?>(null) }
     val previewView = remember {
         PreviewView(context).apply {
             scaleType = PreviewView.ScaleType.FILL_CENTER
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
         }
+    }
+
+    LaunchedEffect(isChoosing) {
+        if (!isChoosing) analyzerRef.get()?.releaseFrozen()
     }
 
     DisposableEffect(lifecycleOwner) {
@@ -67,10 +86,15 @@ fun CameraPreview(
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
                     .build()
-                val barcodeAnalyzer = BarcodeAnalyzer(isActive = { currentIsActive() }) { frame ->
-                    mainHandler.post { currentOnFrame(frame) }
-                }
+                val barcodeAnalyzer = BarcodeAnalyzer(
+                    executor = executor,
+                    isActive = { currentIsActive() },
+                    heldCode = { currentHeldCode() },
+                    onFrame = { frame -> mainHandler.post { currentOnFrame(frame) } },
+                    onFrozen = { frame -> mainHandler.post { currentOnFrozen(frame) } },
+                )
                 analyzer = barcodeAnalyzer
+                analyzerRef.set(barcodeAnalyzer)
                 analysis.setAnalyzer(executor, barcodeAnalyzer)
                 cameraProvider.unbindAll()
                 cameraProvider.bindToLifecycle(
@@ -86,6 +110,7 @@ fun CameraPreview(
 
         onDispose {
             released = true
+            analyzerRef.set(null)
             runCatching { analyzer?.close() }
             runCatching { provider?.unbindAll() }
             executor.shutdown()

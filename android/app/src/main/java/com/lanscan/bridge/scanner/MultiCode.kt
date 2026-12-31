@@ -33,37 +33,142 @@ data class FrameScan(
 )
 
 /**
- * A frame with several distinct codes is waiting for the user to tap the one to enter. [candidates]
- * are the codes currently in view, each carrying its box in normalised frame coordinates.
+ * The still frame picked among a burst of multi-code frames, ready to be frozen on screen.
+ * [candidates] are the distinct codes the picked frame showed, [payload] is the captured pixels
+ * belonging to that same frame and [score] is its [multiCodeScore].
  */
-data class MultiSelectUi(
-    val imageAspect: Float,
+data class MultiCodeFrame<T>(
     val candidates: List<ScannedCode>,
+    val imageAspect: Float,
+    val payload: T,
+    val score: Float,
 )
 
-/**
- * Keeps the set of codes offered for manual selection while several codes are visible at once.
- *
- *  - [open] is called with the codes of the first frame that showed more than one code.
- *  - [onFrame] updates the boxes as the camera moves. A code that is missing from one analysed
- *    frame is kept at its last known box for up to [MAX_MISSED_FRAMES] frames so a single dropped
- *    ML Kit detection does not make its marker flicker.
- *  - Returns false (and closes) once no candidate has been seen for [emptyFramesToDismiss]
- *    consecutive frames, meaning the user moved the camera away from all of them.
- *  - Selection itself is handled by the caller; call [close] afterwards.
- */
-class MultiCodeChooser(
-    private val emptyFramesToDismiss: Int = DEFAULT_EMPTY_FRAMES,
-) {
-    private data class Tracked(
-        val code: String,
-        val format: String,
-        val box: NormalizedBox,
-        val missed: Int = 0,
-    )
+/** Score bonus per recognised code, so a frame with more codes always beats one with fewer. */
+private const val CODE_SCORE = 1000f
 
-    private var tracked: List<Tracked> = emptyList()
-    private var emptyFrames = 0
+/**
+ * Returns the distinct codes of [codes] that carry a usable bounding box (non-empty content and a
+ * positive-area rectangle), keeping the first occurrence of duplicates.
+ */
+fun multiCodeCandidates(codes: List<ScannedCode>): List<ScannedCode> {
+    val seen = HashSet<String>()
+    val result = ArrayList<ScannedCode>(codes.size)
+    for (item in codes) {
+        val box = item.box ?: continue
+        if (box.width <= 0f || box.height <= 0f) continue
+        if (!seen.add(item.code)) continue
+        result += item
+    }
+    return result
+}
+
+/**
+ * Recognition score of a frame used to keep the most reliable still. Frames with fewer than two
+ * usable codes score 0 (not eligible as a multi-code still). Otherwise the number of distinct
+ * recognised codes dominates, and the summed bounding-box area breaks ties in favour of the frame
+ * where the codes were seen larger (closer / sharper, which decodes more reliably).
+ */
+fun multiCodeScore(codes: List<ScannedCode>): Float {
+    val usable = multiCodeCandidates(codes)
+    if (usable.size < MultiCodeChooser.MIN_CANDIDATES) return 0f
+    var area = 0f
+    for (item in usable) {
+        val box = item.box ?: continue
+        area += box.width * box.height
+    }
+    return usable.size * CODE_SCORE + area
+}
+
+/**
+ * Watches a short burst of analysed frames that show several codes and keeps the single frame
+ * with the highest [multiCodeScore]. Callers pass a `snapshot` lambda that is only invoked when a
+ * frame becomes the new best, so frames that do not improve the score never pay the cost of
+ * copying their pixels.
+ *
+ *  - [start] opens a burst; [consider] consumes each following frame and returns whether the
+ *    window is still open (bounded by [maxFrames] and [maxWaitMs]).
+ *  - [finish] ends the burst and returns the best frame seen, or null when no frame showed at
+ *    least two usable codes. [reset] discards the burst without producing a frame.
+ */
+class MultiCodeFramePicker<T>(
+    private val maxFrames: Int = DEFAULT_MAX_FRAMES,
+    private val maxWaitMs: Long = DEFAULT_MAX_WAIT_MS,
+) {
+    private var best: MultiCodeFrame<T>? = null
+    private var frames = 0
+    private var startedAtMs = 0L
+
+    var active: Boolean = false
+        private set
+
+    /** Starts a new burst at [nowMs] (a monotonic clock in milliseconds). */
+    fun start(nowMs: Long) {
+        active = true
+        frames = 0
+        startedAtMs = nowMs
+        best = null
+    }
+
+    /**
+     * Consumes one frame of the burst. Frames without at least two usable codes never replace the
+     * current best. Returns true while the burst window (frame count / elapsed time) is still open.
+     */
+    fun consider(
+        codes: List<ScannedCode>,
+        aspect: Float,
+        nowMs: Long,
+        snapshot: () -> T,
+    ): Boolean {
+        if (!active) return false
+        frames += 1
+        val usable = multiCodeCandidates(codes)
+        if (usable.size >= MultiCodeChooser.MIN_CANDIDATES) {
+            val score = multiCodeScore(usable)
+            val current = best
+            if (current == null || score > current.score) {
+                best = MultiCodeFrame(usable, aspect, snapshot(), score)
+            }
+        }
+        return !isComplete(nowMs)
+    }
+
+    /** True once the burst window is closed at [nowMs] (enough frames or enough time elapsed). */
+    fun isComplete(nowMs: Long): Boolean =
+        active && (frames >= maxFrames || nowMs - startedAtMs >= maxWaitMs)
+
+    /** Ends the burst and returns the best frame, or null when no frame showed several codes. */
+    fun finish(): MultiCodeFrame<T>? {
+        val picked = best
+        active = false
+        frames = 0
+        best = null
+        return picked
+    }
+
+    /** Abandons the current burst without returning anything. */
+    fun reset() {
+        active = false
+        frames = 0
+        best = null
+    }
+
+    companion object {
+        const val DEFAULT_MAX_FRAMES = 3
+        const val DEFAULT_MAX_WAIT_MS = 300L
+    }
+}
+
+/**
+ * Holds the codes of one frozen still frame while the user decides which one to enter. The
+ * candidates and their boxes are captured once and never updated by later camera frames, so
+ * moving the phone cannot shift, drop or flicker the selection markers; the chooser stays open
+ * until the user picks a code, cancels, or capture stops ([close]).
+ *
+ * [open] with fewer than [MIN_CANDIDATES] usable codes stays inactive.
+ */
+class MultiCodeChooser {
+    private var items: List<ScannedCode> = emptyList()
 
     var active: Boolean = false
         private set
@@ -72,81 +177,29 @@ class MultiCodeChooser(
         private set
 
     val candidates: List<ScannedCode>
-        get() = tracked.map { ScannedCode(it.code, it.format, it.box) }
+        get() = items
 
-    /** Starts offering the codes of a frame that contains several distinct barcodes. */
+    /** Freezes the candidates of a still frame. */
     fun open(codes: List<ScannedCode>, aspect: Float) {
-        tracked = dedupe(codes)
+        val usable = multiCodeCandidates(codes)
+        if (usable.size < MIN_CANDIDATES) {
+            close()
+            return
+        }
+        items = usable
         imageAspect = aspect
-        emptyFrames = 0
-        active = tracked.isNotEmpty()
+        active = true
     }
 
-    /**
-     * Consumes a later analysed frame. Returns true while the chooser stays active, false when
-     * all candidates have left the viewfinder and the chooser was closed.
-     */
-    fun onFrame(codes: List<ScannedCode>, aspect: Float): Boolean {
-        if (!active) return false
-        imageAspect = aspect
-        val fresh = dedupe(codes)
-        if (fresh.isEmpty()) {
-            emptyFrames += 1
-            if (emptyFrames >= emptyFramesToDismiss) {
-                close()
-                return false
-            }
-            return true
-        }
-        emptyFrames = 0
-        val freshByCode = fresh.associateBy { it.code }
-        val next = ArrayList<Tracked>(fresh.size + tracked.size)
-        val used = HashSet<String>()
-        // Keep the existing order for codes that are still visible (stable marker positions),
-        // refresh their boxes, and let briefly missing codes linger for a frame or two.
-        for (item in tracked) {
-            val seen = freshByCode[item.code]
-            when {
-                seen != null -> {
-                    next += Tracked(seen.code, seen.format, seen.box!!, missed = 0)
-                    used += seen.code
-                }
-                item.missed < MAX_MISSED_FRAMES -> {
-                    next += item.copy(missed = item.missed + 1)
-                    used += item.code
-                }
-            }
-        }
-        // Newly appearing codes join at the end.
-        for (item in fresh) {
-            if (item.code !in used) next += item
-        }
-        tracked = next
-        return true
-    }
-
-    /** Ends the selection (user picked a code, capture stopped, or nothing is visible anymore). */
+    /** Ends the selection (user picked a code, capture stopped, or the chooser was dismissed). */
     fun close() {
         active = false
-        tracked = emptyList()
-        emptyFrames = 0
-    }
-
-    private fun dedupe(codes: List<ScannedCode>): List<Tracked> {
-        val seen = HashSet<String>()
-        val result = ArrayList<Tracked>(codes.size)
-        for (item in codes) {
-            val box = item.box ?: continue
-            if (box.width <= 0f || box.height <= 0f) continue
-            if (!seen.add(item.code)) continue
-            result += Tracked(item.code, item.format, box)
-        }
-        return result
+        items = emptyList()
+        imageAspect = DEFAULT_IMAGE_ASPECT
     }
 
     companion object {
-        const val DEFAULT_EMPTY_FRAMES = 3
-        const val MAX_MISSED_FRAMES = 2
+        const val MIN_CANDIDATES = 2
         const val DEFAULT_IMAGE_ASPECT = 3f / 4f
     }
 }
@@ -161,8 +214,9 @@ data class PreviewMarker(
 
 /**
  * Maps a normalised box from the upright camera frame into preview-view pixels, assuming the
- * preview fills the view with centre-crop scaling (CameraX `PreviewView.ScaleType.FILL_CENTER`):
- * the frame is scaled uniformly so it covers the view and the overflow is split evenly.
+ * frame fills the view with centre-crop scaling (CameraX `PreviewView.ScaleType.FILL_CENTER`,
+ * and Compose `ContentScale.Crop` for the frozen still image): the frame is scaled uniformly so
+ * it covers the view and the overflow is split evenly.
  */
 fun mapBoxToPreview(
     box: NormalizedBox,

@@ -64,8 +64,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -89,12 +91,12 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lanscan.bridge.LastScanUi
 import com.lanscan.bridge.MainViewModel
+import com.lanscan.bridge.MultiSelectUi
 import com.lanscan.bridge.R
 import com.lanscan.bridge.net.FormatLabels
 import com.lanscan.bridge.net.LinkState
 import com.lanscan.bridge.scanner.CameraPreview
 import com.lanscan.bridge.scanner.CaptureMode
-import com.lanscan.bridge.scanner.MultiSelectUi
 import com.lanscan.bridge.scanner.mapBoxToPreview
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.min
@@ -169,7 +171,10 @@ fun ScanScreen(
                 CameraPreview(
                     modifier = Modifier.fillMaxSize(),
                     isActive = { captureMode != CaptureMode.IDLE },
+                    isChoosing = multiSelect != null,
+                    heldCode = { viewModel.heldCode },
                     onFrame = { frame -> viewModel.onCameraFrame(frame) },
+                    onFrozen = { frozen -> viewModel.onFrozenMultiFrame(frozen) },
                 )
                 ScanFrameOverlay(mode = captureMode, modifier = Modifier.fillMaxSize())
                 val choice = multiSelect
@@ -249,7 +254,7 @@ fun ScanScreen(
             Spacer(Modifier.height(8.dp))
             val hint = when {
                 multiSelect != null ->
-                    "扫描到多个码：点击取景框内条码上的绿色箭头，选择要录入的那一个。"
+                    "画面已固定：点击取景框内条码上的绿色箭头，选择要录入的那一个（移动手机不影响选择）。"
                 connected == null -> "连接电脑后，扫码结果会自动键入当前窗口。"
                 captureMode == CaptureMode.IDLE ->
                     "采集已关闭：只预览不发送，避免误扫。单击「扫码」扫一个条码，按住可连续扫码，按住 5 秒自动锁定连续扫码。"
@@ -322,7 +327,7 @@ private fun PreviewStatusChip(
 ) {
     val style = when {
         choosing -> ChipStyle(
-            text = "多码选择 · 点击绿色箭头录入",
+            text = "画面已固定 · 点击绿色箭头录入",
             foreground = OkColor,
             background = Color(0xCC0B1220),
             border = OkColor.copy(alpha = 0.7f),
@@ -538,9 +543,11 @@ private fun CaptureButton(
 private val MARKER_SIZE = 64.dp
 
 /**
- * Shown over the camera preview when one frame contains several codes. Dims the preview, puts a
- * pulsing QR_X marker on every detected code (positioned from the code's bounding box) and shows
- * the hint at the bottom; tapping a marker selects that code.
+ * Shown over the camera preview when several codes were detected. Replaces the live preview with
+ * the frozen still frame captured by the analyzer (same centre-crop mapping as the preview), dims
+ * it slightly, puts a pulsing QR_X marker on every code of that frozen frame and shows the hint
+ * at the bottom; tapping a marker selects that code. Because the still image and the marker
+ * positions are fixed, moving the phone after the markers appear does not affect the selection.
  */
 @Composable
 private fun MultiCodeOverlay(
@@ -552,10 +559,18 @@ private fun MultiCodeOverlay(
         val viewWidth = constraints.maxWidth.toFloat()
         val viewHeight = constraints.maxHeight.toFloat()
         val markerSizePx = with(LocalDensity.current) { MARKER_SIZE.toPx() }
+        choice.stillBitmap?.let { bitmap ->
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = "已固定的多码画面",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0x52050A12))
+                .background(Color(if (choice.stillBitmap != null) 0x33050A12 else 0x52050A12))
         )
         choice.candidates.forEachIndexed { index, candidate ->
             val box = candidate.box ?: return@forEachIndexed

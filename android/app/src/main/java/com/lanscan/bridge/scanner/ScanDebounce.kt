@@ -22,7 +22,15 @@ package com.lanscan.bridge.scanner
 class ScanDebounce(intervalMs: Long) {
     var intervalMs: Long = intervalMs
 
+    @Volatile
     private var lockedCode: String? = null
+
+    /**
+     * The code currently suppressing camera output, if any. Written on the main thread and read
+     * by the camera analyzer so frames containing it do not reopen the multi-code selection.
+     */
+    val heldCode: String?
+        get() = lockedCode
     private var absentSinceMs: Long? = null
     private var absentFrames: Int = 0
 
