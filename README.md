@@ -9,6 +9,7 @@
   <img src="https://img.shields.io/badge/Storage-SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite">
   <img src="https://img.shields.io/badge/Protocol-JSON%20Lines%20v1-0EA5E9?style=flat-square" alt="Protocol">
   <img src="https://img.shields.io/badge/Version-1.0.3-14B8A6?style=flat-square" alt="Version">
+  <img src="https://img.shields.io/badge/License-MIT-22C55E?style=flat-square&logo=opensourceinitiative&logoColor=white" alt="License: MIT">
 </p>
 
 <p align="center">
@@ -53,6 +54,7 @@
 - [版本更新记录](#版本更新记录)
 - [常见问题](#常见问题)
 - [目录结构](#目录结构)
+- [开源许可](#开源许可)
 
 ---
 
@@ -611,6 +613,7 @@ LanScanBridge
 ├─ scripts/                         build-pc.ps1、build-android.ps1、firewall-allow.ps1
 ├─ 服务端（qr.viclai.top）            Nginx 站点 /www/server/panel/vhost/nginx/qr.viclai.top.conf，静态目录 /www/wwwroot/qr.viclai.top
 ├─ img/                             品牌图标源文件（icon.svg / icon.png / icon.ico）
+├─ LICENSE                          MIT 开源许可证
 └─ README.md
 ```
 
@@ -623,3 +626,15 @@ LanScanBridge
 | [`docs/PROTOCOL.md`](docs/PROTOCOL.md) | 通信协议完整定义：消息字段、约束、错误码与示例 |
 | [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md) | 安装、配对、采集键、托盘、控制面板与模拟器联调步骤 |
 | [`docs/TEST-REPORT.md`](docs/TEST-REPORT.md) | 单元测试清单、模拟器联调记录、专项验证与已知限制 |
+
+---
+
+## 开源许可
+
+本项目以 **MIT License** 开源，许可证全文见 [`LICENSE`](LICENSE)。
+
+- **允许**：免费使用（含商业用途）、复制、修改、合并、发布、分发、再许可和销售软件副本。
+- **条件**：在软件及副本中保留版权声明与许可声明（即 `LICENSE` 中的版权与许可文本）。
+- **免责**：软件按「现状」提供，不附带任何明示或暗示的担保；作者或版权持有人不对使用或其他行为产生的任何索赔、损害或其他责任负责。
+
+> 说明：Android 端使用的 CameraX、ML Kit、Jetpack Compose 等第三方组件遵循其各自的许可协议（如 Apache License 2.0），本项目不改变这些组件的许可条款。
