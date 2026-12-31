@@ -1,7 +1,11 @@
 package com.lanscan.bridge
 
 import android.app.Application
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.util.Log
+import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.lanscan.bridge.data.AppSettings
@@ -14,12 +18,14 @@ import com.lanscan.bridge.net.DiscoveredHost
 import com.lanscan.bridge.net.HostTarget
 import com.lanscan.bridge.net.LinkState
 import com.lanscan.bridge.net.Protocol
+import com.lanscan.bridge.net.UpdateInfo
 import com.lanscan.bridge.scanner.CaptureController
 import com.lanscan.bridge.scanner.CaptureMode
 import com.lanscan.bridge.scanner.ScanDebounce
 import com.lanscan.bridge.scanner.ScannedCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -31,6 +37,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.UUID
 
 data class LastScanUi(
@@ -45,6 +53,16 @@ data class LastScanUi(
 data class UiEvent(
     val message: String,
     val isError: Boolean = false,
+)
+
+data class UpdateUiState(
+    val checking: Boolean = false,
+    val info: UpdateInfo? = null,
+    val downloading: Boolean = false,
+    val progress: Int = 0,
+    val downloadedApkPath: String? = null,
+    val statusMessage: String? = null,
+    val statusIsError: Boolean = false,
 )
 
 private data class AutoConnectInput(
@@ -62,11 +80,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val bridgeClient = container.bridgeClient
     private val discovery = container.discovery
     private val feedback = container.feedback
+    private val updateClient = container.updateClient
     private val debounce = ScanDebounce(settingsStore.duplicateIntervalMs)
     private val capture = CaptureController()
 
     private val _captureMode = MutableStateFlow(CaptureMode.IDLE)
     val captureMode: StateFlow<CaptureMode> = _captureMode.asStateFlow()
+
+    private val _updateState = MutableStateFlow(UpdateUiState())
+    val updateState: StateFlow<UpdateUiState> = _updateState.asStateFlow()
 
     private val _settings = MutableStateFlow(settingsStore.snapshot())
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
@@ -145,6 +167,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ) { hosts, known, link, prefs ->
                 AutoConnectInput(hosts, known, link, prefs.autoConnect)
             }.collect { input -> maybeAutoConnect(input) }
+        }
+
+        viewModelScope.launch {
+            delay(1_500)
+            checkUpdate(manual = false)
         }
     }
 
@@ -236,8 +263,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // --------------------------------------------------------------- capture
 
     /**
-     * Short tap on the capture key: arms a single scan (one barcode, then capture stops), or
-     * cancels a pending single scan when tapped again.
+     * Short tap on the scan key: arms a single scan (one barcode, then capture stops), cancels a
+     * pending single scan when tapped again, or unlocks a locked continuous scan.
      */
     fun onCaptureTap() {
         if (!ensureConnectedForCapture()) return
@@ -249,7 +276,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _captureMode.value = capture.mode
     }
 
-    /** Long press on the capture key: continuous scanning while the key stays held down. */
+    /** Long press on the scan key: continuous scanning while the key stays held down. */
     fun onCaptureHoldStart() {
         if (!ensureConnectedForCapture()) return
         debounce.reset()
@@ -257,7 +284,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _captureMode.value = capture.mode
     }
 
-    /** The capture key was released or the press gesture was cancelled. */
+    /** The scan key has been held for five seconds: lock continuous scanning after release. */
+    fun onCaptureHoldLock() {
+        if (capture.onHoldLock()) {
+            _captureMode.value = capture.mode
+            emitEvent("已锁定连续扫码，单击「扫码」键可解除锁定。")
+        }
+    }
+
+    /** The scan key was released or the press gesture was cancelled. */
     fun onCaptureHoldEnd() {
         capture.onHoldEnd()
         _captureMode.value = capture.mode
@@ -434,6 +469,164 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         settingsStore.duplicateIntervalMs = intervalMs
         debounce.intervalMs = intervalMs
         _settings.update { it.copy(duplicateIntervalMs = intervalMs) }
+    }
+
+    // ---------------------------------------------------------------- updates
+
+    /** Checks qr.viclai.top for a newer release. Silent when [manual] is false (startup check). */
+    fun checkUpdate(manual: Boolean = true) {
+        val state = _updateState.value
+        if (state.checking || state.downloading) return
+        _updateState.update {
+            it.copy(
+                checking = true,
+                statusMessage = if (manual) "正在检查更新…" else it.statusMessage,
+                statusIsError = false,
+            )
+        }
+        viewModelScope.launch {
+            try {
+                val info = updateClient.check(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
+                if (info == null) {
+                    _updateState.update {
+                        it.copy(
+                            checking = false,
+                            info = null,
+                            downloadedApkPath = null,
+                            statusMessage = "当前已是最新版本 v${BuildConfig.VERSION_NAME}",
+                            statusIsError = false,
+                        )
+                    }
+                    if (manual) emitEvent("当前已是最新版本 v${BuildConfig.VERSION_NAME}。")
+                } else {
+                    _updateState.update {
+                        it.copy(
+                            checking = false,
+                            info = info,
+                            downloadedApkPath = null,
+                            statusMessage = null,
+                            statusIsError = false,
+                        )
+                    }
+                    emitEvent(
+                        if (manual) "发现新版本 v${info.version}，点击「下载并安装」进行升级。"
+                        else "发现新版本 v${info.version}，可在「设置 → 版本更新」中升级。"
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (manual) {
+                    val message = "检查更新失败：${describeError(e)}"
+                    _updateState.update {
+                        it.copy(checking = false, statusMessage = message, statusIsError = true)
+                    }
+                    emitEvent(message, isError = true)
+                } else {
+                    // Background check at launch: stay quiet when offline, the user can retry manually.
+                    _updateState.update { it.copy(checking = false) }
+                }
+            }
+        }
+    }
+
+    /** Downloads the available APK, verifies its SHA-256 and opens the system installer. */
+    fun downloadAndInstallUpdate() {
+        val state = _updateState.value
+        val info = state.info ?: return
+        if (state.downloading) return
+        val app = getApplication<Application>()
+        val directory = File(app.filesDir, "updates").apply { mkdirs() }
+        val target = File(directory, "LanScanBridge-${info.version}.apk")
+
+        _updateState.update {
+            it.copy(
+                downloading = true,
+                progress = 0,
+                downloadedApkPath = null,
+                statusMessage = "正在下载 v${info.version}…",
+                statusIsError = false,
+            )
+        }
+        viewModelScope.launch {
+            try {
+                val downloaded = withContext(Dispatchers.IO) {
+                    updateClient.download(info, target) { percent ->
+                        _updateState.update { current -> current.copy(progress = percent) }
+                    }
+                }
+                _updateState.update {
+                    it.copy(
+                        downloading = false,
+                        progress = 100,
+                        downloadedApkPath = downloaded.absolutePath,
+                        statusMessage = "升级包已下载并通过 SHA-256 校验。",
+                        statusIsError = false,
+                    )
+                }
+                installDownloadedUpdate()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val message = "下载升级包失败：${describeError(e)}"
+                _updateState.update {
+                    it.copy(downloading = false, statusMessage = message, statusIsError = true)
+                }
+                emitEvent(message, isError = true)
+            }
+        }
+    }
+
+    /** Hands the verified APK to Android's package installer (asks for install permission first). */
+    fun installDownloadedUpdate() {
+        val path = _updateState.value.downloadedApkPath ?: return
+        val apk = File(path)
+        if (!apk.exists()) {
+            _updateState.update {
+                it.copy(
+                    downloadedApkPath = null,
+                    statusMessage = "升级包文件不存在，请重新下载。",
+                    statusIsError = true,
+                )
+            }
+            return
+        }
+
+        val app = getApplication<Application>()
+        if (!app.packageManager.canRequestPackageInstalls()) {
+            _updateState.update {
+                it.copy(
+                    statusMessage = "请允许本应用安装未知应用，返回后再次点击「安装更新」。",
+                    statusIsError = false,
+                )
+            }
+            emitEvent("请在系统设置中允许「安装未知应用」，返回后再次点击「安装更新」。")
+            try {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${app.packageName}"),
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                app.startActivity(intent)
+            } catch (e: Exception) {
+                emitEvent("无法打开安装权限设置：${describeError(e)}", isError = true)
+            }
+            return
+        }
+
+        try {
+            val uri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", apk)
+            val intent = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            app.startActivity(intent)
+            _updateState.update {
+                it.copy(statusMessage = "已打开系统安装程序，请按提示完成安装。", statusIsError = false)
+            }
+        } catch (e: Exception) {
+            val message = "无法启动系统安装程序：${describeError(e)}"
+            _updateState.update { it.copy(statusMessage = message, statusIsError = true) }
+            emitEvent(message, isError = true)
+        }
     }
 
     private fun emitEvent(message: String, isError: Boolean = false) {

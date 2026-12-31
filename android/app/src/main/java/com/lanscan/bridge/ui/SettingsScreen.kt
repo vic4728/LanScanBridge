@@ -45,6 +45,7 @@ import com.lanscan.bridge.net.Protocol
 @Composable
 fun SettingsScreen(viewModel: MainViewModel) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val keyboard = LocalSoftwareKeyboardController.current
 
     var nameInput by rememberSaveable { mutableStateOf(settings.deviceName) }
@@ -166,6 +167,74 @@ fun SettingsScreen(viewModel: MainViewModel) {
 
         Spacer(Modifier.height(12.dp))
         BridgeCard {
+            SectionLabel(text = "版本更新")
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "当前版本 v${BuildConfig.VERSION_NAME}。从 qr.viclai.top 检测新版本，下载后校验 SHA-256 并调用系统安装程序升级。",
+                color = TextSecondary,
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+            )
+            val info = updateState.info
+            if (info != null) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "发现新版本 v${info.version}（${formatUpdateSize(info.size)}）",
+                    color = AccentColor,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                if (info.notes.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = info.notes.trim(),
+                        color = TextSecondary,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                    )
+                }
+            }
+            val statusMessage = updateState.statusMessage
+            if (!statusMessage.isNullOrBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = statusMessage,
+                    color = if (updateState.statusIsError) DangerColor else TextSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Button(
+                onClick = {
+                    when {
+                        updateState.downloadedApkPath != null -> viewModel.installDownloadedUpdate()
+                        updateState.info != null -> viewModel.downloadAndInstallUpdate()
+                        else -> viewModel.checkUpdate(manual = true)
+                    }
+                },
+                enabled = !updateState.checking && !updateState.downloading,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AccentColor,
+                    contentColor = AccentInk,
+                    disabledContainerColor = CardHigh,
+                    disabledContentColor = TextSecondary,
+                ),
+            ) {
+                val label = when {
+                    updateState.downloading -> "下载中 ${updateState.progress}%"
+                    updateState.downloadedApkPath != null -> "安装更新"
+                    updateState.checking -> "检查中…"
+                    updateState.info != null -> "下载并安装"
+                    else -> "检查更新"
+                }
+                Text(label, fontWeight = FontWeight.SemiBold)
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        BridgeCard {
             SectionLabel(text = "关于")
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -196,6 +265,12 @@ fun SettingsScreen(viewModel: MainViewModel) {
         }
         Spacer(Modifier.height(16.dp))
     }
+}
+
+private fun formatUpdateSize(bytes: Long): String {
+    if (bytes <= 0L) return "大小未知"
+    val mb = bytes / 1024.0 / 1024.0
+    return if (mb >= 1.0) String.format(java.util.Locale.US, "%.1f MB", mb) else "${bytes / 1024} KB"
 }
 
 @Composable

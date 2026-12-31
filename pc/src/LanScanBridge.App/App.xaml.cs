@@ -42,6 +42,15 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        // Upgrade hand-off: the freshly downloaded executable replaces the installed one and restarts it.
+        if (UpdateInstaller.TryGetApplyRequest(e.Args, out var waitingProcessId, out var updateTargetPath))
+        {
+            IsShuttingDown = true;
+            UpdateInstaller.ApplyAndRestart(waitingProcessId, updateTargetPath);
+            Shutdown();
+            return;
+        }
+
         if (!AcquireSingleInstance())
         {
             SignalExistingInstanceToShow();

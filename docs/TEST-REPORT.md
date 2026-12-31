@@ -1,6 +1,6 @@
 # 测试与验证报告
 
-日期：2026-12-31 ｜ 版本：1.0.0 ｜ 协议版本：1
+日期：2026-12-31 ｜ 版本：1.0.1 ｜ 协议版本：1
 
 ## 1. 测试环境
 
@@ -20,7 +20,7 @@
 
 命令：`dotnet test pc/tests/LanScanBridge.Tests/LanScanBridge.Tests.csproj -c Release`
 
-结果：**36 通过 / 0 失败 / 0 跳过**（约 0.7 s）。覆盖点：
+结果：**42 通过 / 0 失败 / 0 跳过**。覆盖点：
 
 - **协议读写**：分块/合并行读取、CRLF、EOF 尾行、超长行拒绝、写入单换行、JSON 类型安全取值。
 - **SQLite 仓库**：设置回环与范围钳制、实例 ID 持久化、令牌仅存摘要（不落明文）、扫描历史查询/统计/清空。
@@ -32,30 +32,35 @@
   完整流程（配对 → 扫码 → 重扫 → 令牌认证 → 重连）；无效令牌回退配对；快捷重复/暂停/自定义设置经线上协议流转；
   单个连接 5 次错码仅断开该连接；跨连接连续失败触发临时锁定；非法首消息被拒绝；
   超长帧被拒绝后服务仍健康；配对请求事件通知；`pair_required/hello_ok` 携带 `instanceId`。
+- **版本更新（`UpdateTests.cs`，6 项）**：`Compares_dotted_numeric_versions_and_ignores_prefix_and_build_suffix`（语义版本比较，忽略 `v` 前缀与构建后缀）、`Parses_update_metadata`（元数据字段解析）、`Rejects_metadata_without_required_fields`（缺 `platform/version/url/sha256` 拒绝）、`Check_returns_an_update_only_when_the_published_version_is_newer`（同版本 / 旧版本不提示更新）、`Download_verifies_sha256_and_reports_progress`（下载落盘、校验 SHA-256、进度回调）、`Download_rejects_wrong_hash_and_non_https_url`（哈希不符删除文件并报错、拒绝非 HTTPS 地址）。
 
 ### 2.2 Android 端（JUnit4，`android/app/src/test`）
 
 命令：`gradlew.bat testDebugUnitTest`
 
-结果：**19 通过 / 0 失败 / 0 跳过**（`ProtocolTest` 11 项 + `CaptureControllerTest` 8 项）：
+结果：**25 通过 / 0 失败 / 0 跳过**（`ProtocolTest` 11 项 + `CaptureControllerTest` 11 项 + `UpdateTest` 3 项）：
 
 `discoverPacketHasMagicTypeProtocolAndDevice`、`validOfferIsParsedWithSourceAddress`、`invalidOffersAreRejected`、
 `helloContainsTokenOnlyWhenPresent`、`scanAndPairPacketsAreBuiltCorrectly`、`serverMessagesAreParsed`、
 `malformedServerMessagesReturnNull`、`lineReaderHandlesMultipleLinesCrlfAndTrailingLine`、
 `lineReaderRejectsOverlongLine`、`debounceEmitsCodeOnceWhileItStaysInView`、`formatLabelsAndStatusLabels`。
 
-采集键状态机（`CaptureControllerTest`）：`startsIdleSoTheCameraCannotSendAccidentally`、
+采集键状态机（`CaptureControllerTest`，11 项）：`startsIdleSoTheCameraCannotSendAccidentally`、
 `tapArmsSingleScanAndSecondTapCancels`、`singleScanDisarmsAfterFirstAcceptedDetection`、
 `holdingKeepsContinuousCaptureActiveAcrossDetections`、`tapStopsStaleContinuousCapture`、
 `releasingHoldStopsContinuousCapture`、`holdFromSingleScanSwitchesToContinuousUntilReleased`、
-`resetStopsSingleAndContinuousCapture`。
+`holdForFiveSecondsLocksContinuousCaptureAcrossReleaseAndDetections`（按住满 5 秒锁定，松手与后续识别都不解除）、
+`tappingLockedContinuousCaptureUnlocksToIdle`（锁定态单击解除回待机）、`onlyAHeldContinuousCaptureCanBeLocked`（仅连续态可进入锁定）、
+`resetStopsSingleContinuousAndLockedCapture`（切页 / 退后台 / 断连复位含锁定态）。
+
+版本更新（`UpdateTest`，3 项）：`comparesDottedNumericVersions`、`parsesUpdateMetadata`、`rejectsMetadataWithoutRequiredFields`。
 
 ### 2.3 构建产物
 
 | 产物 | 构建命令 | 结果 |
 | --- | --- | --- |
-| `dist/pc/LanScanBridge.exe` | `dotnet publish … -c Release -r win-x64 --self-contained -p:PublishSingleFile=true` | 成功，76,820,415 字节单文件 |
-| `dist/android/LanScanBridge-1.0.0-debug.apk` | `gradlew.bat assembleDebug` | 成功，约 42 MB（debug 签名，含 ML Kit 离线模型） |
+| `dist/pc/LanScanBridge.exe` | `dotnet publish … -c Release -r win-x64 --self-contained -p:PublishSingleFile=true` | 成功，76,739,240 字节单文件；文件版本 1.0.1.0，SHA-256 `74b1bbb2fa401e6e2c07a9afc4eb77ae3c83100a685ab60a04115b266956c76c` |
+| `dist/android/LanScanBridge-1.0.1-debug.apk` | `gradlew.bat assembleDebug`（`scripts\build-android.ps1`） | 成功，41,524,065 字节（debug 签名，含 ML Kit 离线模型）；versionCode 2 / versionName 1.0.1，SHA-256 `38bbaf0f01144120ba97d94acd15475577e4cd7991faacb5960fd390441be901` |
 
 ## 3. 电脑端实测（Python socket 模拟手机 + 真实 Windows 输入）
 
@@ -98,20 +103,23 @@
 | 设置页 | 设备名、提示音/振动开关、去重间隔 0.5/1/2 秒选择、自动连接、关于信息显示正常 |
 | 连接断开恢复 | 电脑端进程被杀 → 手机进入重连状态；电脑端重启后自动恢复「已连接」 |
 
-### 4.2 采集键（防误扫）专项验证（2026-12-31 复测）
+### 4.2 扫码键（防误扫）与 5 秒锁定专项验证（2026-12-31 复测）
 
-需求：安卓端通过按键开启采集避免误扫，**单击单个扫码、按住连续扫码**。默认待机时相机只预览不发送。
+需求（1.0.1 更新）：安卓端采集键文案改为「**扫码**」，**按住 5 秒自动锁定为连续扫码**，**锁定状态下单击即为解除锁定**；默认待机时相机只预览不发送。
 
 | 操作 | 预期 | 实测结果 |
 | --- | --- | --- |
-| 已连接、待机 8 秒，取景框内持续有条码 `DS-1704ZJ` | 不产生任何记录；胶囊「采集已关闭 · 防误扫」，四角灰色 | 电脑端 `scans` 仍为 **0 条**；界面状态正确（`android-scan-idle.png`） |
-| **单击**采集键 | 进入琥珀色「单次采集 · 对准一个条码」；识别 1 个条码发送后自动回待机 | 单击瞬间截图确认琥珀色状态（`android-scan-single.png`）；1 条记录 `DS-1704ZJ / CODE_128 / ok / injected=1`，卡片「已键入」并回到「采集已关闭」（`android-scan-result.png`） |
-| **按住**采集键约 7 秒，期间保持按住 | 进入青色「连续采集中 · 松开即停」；按住期间持续采集，识别后不退出连续状态 | 按住期间两次截图均为连续状态（`android-scan-continuous.png`）；按住期间新增 3 条 `ok/injected` 记录，记事本收到 3 行 `DS-1704ZJ\r\n` |
-| **松开**采集键 | 立即回到待机；此后镜头仍对着条码也不再发送 | 松开后界面恢复「采集已关闭 / 开始采集」，再等 10 秒记录仍为 4 条，无新增 |
-| 单元测试 `CaptureControllerTest`（8 项） | 覆盖单扫自动解除、再次单击取消、按住连续多次识别不退出、松手停止、残留连续状态下单击停止、切页/暂停重置 | 全部通过 |
+| 已连接、待机 8 秒，取景框内持续有条码 `DS-1704ZJ` | 不产生任何记录；胶囊「采集已关闭 · 防误扫」，四角灰色 | 电脑端 `scans` 无新增；界面状态正确，按钮文案「扫码 / 单击单扫 · 按住连扫 · 5 秒锁定」（`android-scan-idle.png`） |
+| **单击**「扫码」键 | 进入琥珀色「单次采集 · 对准一个条码」；识别 1 个条码发送后自动回待机 | 录屏抽帧确认琥珀色状态（`android-scan-single.png`）；电脑端 `scans` 新增 1 条 `DS-1704ZJ / CODE_128 / ok / injected=1`，界面卡片「已键入」并自动回到「采集已关闭」（`android-scan-result.png`） |
+| 按住 1 秒（未满 5 秒） | 进入青色「连续采集 · 松开停止」 | 截图与控件文本确认为「连续采集 · 松开停止」/ 按钮「连续采集中 · 松开即停 / 按住满 5 秒自动锁定连续扫码」（`android-scan-continuous.png`） |
+| 继续按住满 5 秒（仍不松手） | 自动转为锁定态「连续扫码已锁定 · 单击解除」，并有一次明显触感反馈 | 按住约 6 秒截图确认为「连续扫码已锁定 · 单击解除」/ 按钮「连续扫码已锁定 / 单击「扫码」键解除锁定」，期间电脑端持续收到扫描记录 |
+| 锁定后**松开手指** | 仍保持锁定并继续采集 | 松手后 0.4 秒截图与控件 dump 仍为「连续扫码已锁定 · 单击解除」，且继续新增记录（`android-scan-locked.png`） |
+| 锁定态**单击**「扫码」键 | 解除锁定，回到待机「采集已关闭 · 防误扫」 | 单击后控件 dump 立即恢复待机文案，此后无新增记录 |
+| 单元测试 `CaptureControllerTest`（11 项） | 覆盖单击单扫与取消、单扫自动解除、按住连续、松手停止、按住 5 秒锁定、锁定后松手与识别不解除、锁定态单击解除、仅连续态可锁定、复位覆盖锁定态 | 全部通过 |
 
 说明：模拟器软件渲染下 ML Kit 对虚拟场景条码的识别是间歇性的，按住期间检测偶发丢帧满足「离开画面」条件而再次触发，
-因此 7 秒内产生 3 条记录；这也直接验证了连续模式可多次发送。单次模式只发送 1 条即自动解除。
+因此连续 / 锁定期间会产生多条记录；这也直接验证了连续模式与锁定模式可多次发送。单次模式只发送 1 条即自动解除。
+需求原文中的「开始采集」按键即当前「扫码」键，文案已按需求更新。
 
 ### 4.3 品牌图标置入验证（2026-12-31 复测）
 
@@ -125,7 +133,7 @@
 | PC | 面板内 logo | `MainWindow.xaml` 顶栏按 `img/icon.svg`（viewBox 0 0 350 350）的三条路径与渐变直接以 WPF 矢量绘制（`Viewbox` 52×52），截图确认渐变蓝色 C、红色标签、青色面板与圆角描边渲染正确 |
 | Android | 桌面启动图标 | 由 `icon.png` 生成 mdpi–xxxhdpi 五档 `ic_launcher.png`（48dp）与 `ic_launcher_round.png`（4× 超采样圆形蒙版）；`mipmap-anydpi-v26` 自适应图标使用 108dp 画布 / 72dp 内容区前景位图 + 白→#E6EEEE 渐变背景 + 由 `icon.svg` 转换的白色单色矢量图层（支持主题图标）。模拟器主屏幕实测图标完整居中、无裁切（`android-launcher.png`） |
 | Android | 应用内 logo | `drawable/ic_brand_logo.xml`：将 `icon.svg` 三条路径 1:1 转为 `VectorDrawable`（含 `aapt:attr` 线性渐变 #0066CC→#6699FF、evenOdd 镂空）；设置页「关于」区域显示该矢量 logo（`android-settings.png`），AAPT 编译生成内联渐变资源 |
-| 两端 | 自动化测试 | PC xUnit 36/36 通过；Android JUnit 19/19 通过（`ProtocolTest` 11 + `CaptureControllerTest` 8） |
+| 两端 | 自动化测试 | 1.0.0 阶段 PC xUnit 36/36、Android JUnit 19/19 通过；1.0.1 新增更新模块与锁定用例后为 PC 42/42、Android 25/25 |
 
 说明：在当前 Android 16 模拟器镜像（Pixel Launcher）上，自适应图标会在 72dp 内容区外自动叠加一圈由启动器生成的底板色
 （本图标为浅蓝）。控制变量测试（纯洋红背景 / 90dp、108dp 前景）确认该外圈并非应用资源：即使前景满幅纯色，启动器仍会
@@ -147,6 +155,10 @@
    错误信息附带异常类型并写 `Log.w` 便于诊断；`scanAcks` 收集同样移至 IO 线程。复测未再出现该错误。
 4. **软键盘遮挡手动输入框**（targetSdk 35 强制 edge-to-edge 后 `adjustResize` 不缩放 Compose 内容）：
    在扫码页、连接页、设置页根布局加入 `imePadding()`；复测键盘弹出后「发送」按钮随内容上移可点击，手动输入成功送达。
+5. **1.0.1 启动自动检查更新在离线 / 网络未就绪时显示错误**（模拟器首次启动时出现「检查更新失败：ConnectException」状态文字）：
+   将后台检查改为静默失败（不写错误状态、不弹提示），仍保留用户手动点击「检查更新」时的错误提示；复测启动时不再出现红色错误文案，手动检查正常显示「当前已是最新版本 v1.0.1」。
+6. **1.0.1 服务端部署路径**：目标机为宝塔面板环境，Nginx 配置不在 `/etc/nginx` 而在 `/www/server/nginx/conf/nginx.conf` 与 `/www/server/panel/vhost/nginx/`；
+   站点配置写入 `/www/server/panel/vhost/nginx/qr.viclai.top.conf` 并经 `nginx -t && nginx -s reload` 生效。
 
 ### 4.5 尚未在真实硬件上验证/已知限制
 
@@ -164,10 +176,49 @@
 - **发布签名**：Android 产物为 debug 签名，正式分发请配置自有 keystore 执行 `assembleRelease`。
 - **USB 设备枚举边界**：如第 1 节所述，本方案不新增设备管理器节点；需要 raw HID 设备枚举的软件需另行开发签名内核驱动。
 
+### 4.6 版本检测与在线升级专项验证（2026-12-31，1.0.1 新增）
+
+**服务端（119.23.59.42，域名 qr.viclai.top）**
+
+| 项目 | 结果 |
+| --- | --- |
+| 域名解析与 HTTPS 证书 | `qr.viclai.top` 解析到 119.23.59.42；`certbot certonly --webroot -w /www/wwwroot/qr.viclai.top -d qr.viclai.top` 签发 Let's Encrypt 证书成功，到期 2027-03-31；`http://` 访问 301 跳转 `https://`；自动续期复用服务器已有 `certbot-renew.timer` 与 deploy hook（续期后 `nginx -t && nginx -s reload`） |
+| 版本元数据接口 | `GET https://qr.viclai.top/api/version/pc` 与 `/api/version/android` 返回 200 及正确 JSON（`Cache-Control: no-store`），`version 1.0.1`、`versionCode 2`、`url/size/sha256/notes` 与发布产物一致 |
+| 文件下载 | `HEAD /files/pc/LanScanBridge-1.0.1.exe` 200，`Content-Length: 76739240`；`/files/android/LanScanBridge-1.0.1-debug.apk` 200，`Content-Length: 41524065`；`/assets/icon.png` 200；首页 `/` 200（含版本、更新说明、大小与 SHA-256） |
+| 测试后恢复 | 联调期间临时将 `android.json` / `pc.json` 指向 v1.0.2 测试，完成后已恢复为 v1.0.1 正式元数据并再次 `curl` 校验 |
+
+**PC 端在线升级实测**
+
+| 步骤 | 结果 |
+| --- | --- |
+| 控制面板顶栏 | 显示版本徽标 `v1.0.1` 与「检查更新」按钮（`pc-dashboard.png`） |
+| 点击「检查更新」（服务端为 1.0.1） | 弹出「当前已是最新版本（v1.0.1）。」 |
+| 临时把服务端 `pc.json` 改为 1.0.2 后点击「检查更新」 | 弹出「发现新版本 v1.0.2（当前 v1.0.1）升级包大小 73.2 MB…是否立即下载并升级？」确认框 |
+| 确认升级 | 下载到 `%LOCALAPPDATA%\LanScanBridge\updates\LanScanBridge-1.0.2.exe`，SHA-256 与源文件一致；旧进程退出；新进程以 `--apply-update <旧PID> <目标路径>` 启动，等待旧进程退出后覆盖 `E://Visual//QR//dist//pc//LanScanBridge.exe`（`LastWriteTime` 更新，哈希仍与发布包一致）并以 `--show` 重新显示控制面板；临时 1.0.2 测试包与元数据已删除 / 恢复 |
+| 自动化测试 | `UpdateTests` 6 项通过 |
+
+**Android 端在线升级实测**
+
+| 步骤 | 结果 |
+| --- | --- |
+| 启动自动检查（服务端 1.0.1） | 设置页「版本更新」卡片显示「当前是最新版本 v1.0.1」，无错误提示 |
+| 临时把服务端 `android.json` 改为 1.0.2（`versionCode 3`，URL 指向同签名 APK，`sha256/size` 与新包一致）后启动 / 查看设置页 | 卡片显示「发现新版本 v1.0.2（39.6 MB）」与更新说明，按钮变为「下载并安装」 |
+| 点击「下载并安装」 | 显示下载进度；完成后应用私有目录 `files/updates/LanScanBridge-1.0.2.apk` 为 41,524,065 字节（与源 APK 一致，`.part` 已重命名，说明 SHA-256 校验通过） |
+| 未授予安装权限时 | 自动跳转系统「Install unknown apps → Lan Scan Bridge（1.0.1）」页面；返回应用提示「请允许本应用安装未知应用，返回后再次点击「安装更新」」，按钮变为「安装更新」 |
+| 打开「Allow from this source」并返回后点击「安装更新」 | 通过 `FileProvider` 拉起系统安装程序，显示「Update this app? · LanScan Bridge」；点击「Update」后安装成功，`dumpsys package` 的 `lastUpdateTime` 更新为升级时刻（versionCode 2 / versionName 1.0.1，因测试元数据指向 1.0.1 包） |
+| 自动化测试 | `UpdateTest` 3 项通过 |
+
+说明：为不改变发布签名，Android 端用「临时把线上元数据标为 1.0.2、URL 仍指向当前 1.0.1 APK」的方式验证了完整链路（检测 → 下载进度 → SHA-256 校验 → 权限引导 → 系统安装器安装）。真机收到真实 1.0.2 APK 时流程一致。
+实测中模拟器启动约 1.5 秒的自动检查在个别时刻因模拟器网络尚未就绪曾抛出 `ConnectException`，已按 4.4 第 5 条改为启动检查静默失败；手动检查与下载链路均正常。
+
+---
+
 ## 5. 结论
 
-- 两端功能均已实现并通过自动化测试（PC 36 项 + Android 19 项全部通过），PC 端与 Android 模拟器端完成真实联调：
-  自动发现协议（PC 侧）、手动连接、首次配对、令牌免密重连、真实相机扫码识别、采集键（待机防误扫 / 单击单次 /
-  按住连续）、条码键入与自动回车、手动补录、SQLite 持久化、历史与设置界面均工作正常。
-- 发布产物已生成于 `dist/`：`pc/LanScanBridge.exe`（自包含单文件）与 `android/LanScanBridge-1.0.0-debug.apk`。
-- 建议下一步：在真实手机 + 真实 Wi‑Fi 路由器环境下复测「自动发现」与连续扫码手感，随后按需配置正式签名发布。
+- 1.0.1 在 1.0.0 基础上完成两项变更：① 安卓端「开始采集」键改为「**扫码**」，新增**按住满 5 秒自动锁定连续扫码、锁定后单击解除锁定**，状态机与界面（状态胶囊 / 按钮文案 / 触感反馈）同步更新；② 两端新增**版本检测与在线升级**，统一由 `https://qr.viclai.top`（HTTPS + Let's Encrypt，自动续期）提供版本元数据与安装包，客户端下载后校验 SHA-256，PC 自替换重启、Android 调起系统安装程序。
+- 两端功能均已实现并通过自动化测试（PC 42 项 + Android 25 项全部通过），PC 端与 Android 模拟器端完成真实联调：
+  自动发现协议（PC 侧）、手动连接、首次配对、令牌免密重连、真实相机扫码识别、扫码键（待机防误扫 / 单击单次 /
+  按住连续 / 按住满 5 秒锁定 / 单击解除）、条码键入与自动回车、手动补录、SQLite 持久化、历史与设置界面，
+  以及 PC 与 Android 的在线检查、下载、校验与安装全流程均工作正常。
+- 发布产物已生成于 `dist/`：`pc/LanScanBridge.exe`（自包含单文件，76,739,240 字节）与 `android/LanScanBridge-1.0.1-debug.apk`（41,524,065 字节），并与 `qr.viclai.top` 上托管的版本元数据一致。
+- 建议下一步：在真实手机 + 真实 Wi‑Fi 路由器环境下复测「自动发现」、连续扫码手感与 5 秒锁定触感，随后按需配置正式签名发布；发布新版本时按 README 第 5 节替换 `/www/wwwroot/qr.viclai.top/files/` 与 `api/version/*.json`。

@@ -24,6 +24,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private readonly BridgeRepository _repository;
     private readonly BridgeServer _server;
     private readonly WindowsKeyboardInjector _injector;
+    private readonly UpdateClient _updateClient = new();
     private readonly Action _hideDashboard;
     private readonly Action _exitApplication;
     private readonly Dispatcher _dispatcher;
@@ -71,6 +72,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private string _trustedSummaryText = "尚无已配对手机";
     private string _networkSummaryText = "正在检测局域网地址…";
 
+    private bool _isUpdating;
+    private bool _isExitingForUpdate;
+    private string _updateButtonText = "检查更新";
+
     public MainViewModel(
         BridgeRepository repository,
         BridgeServer server,
@@ -91,6 +96,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         ClearHistoryCommand = new RelayCommand(_ => ClearHistory());
         HideToTrayCommand = new RelayCommand(_ => _hideDashboard());
         ExitCommand = new RelayCommand(_ => _exitApplication());
+        CheckUpdateCommand = new RelayCommand(_ => _ = CheckForUpdatesAsync(), _ => !IsUpdating);
 
         var settings = _repository.LoadSettings();
         _autoEnter = settings.AutoEnter;
@@ -816,6 +822,105 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public ICommand HideToTrayCommand { get; }
     public ICommand ExitCommand { get; }
+
+    // ------------------------------------------------------------------ update
+
+    public string AppVersionText => "v" + AppInfo.Version;
+
+    public string UpdateButtonText
+    {
+        get => _updateButtonText;
+        private set => Set(ref _updateButtonText, value);
+    }
+
+    public bool IsUpdating
+    {
+        get => _isUpdating;
+        private set
+        {
+            if (Set(ref _isUpdating, value))
+            {
+                CommandManager.InvalidateRequerySuggested();
+            }
+        }
+    }
+
+    public ICommand CheckUpdateCommand { get; }
+
+    private async Task CheckForUpdatesAsync()
+    {
+        if (_isUpdating || _isExitingForUpdate)
+        {
+            return;
+        }
+
+        IsUpdating = true;
+        UpdateButtonText = "正在检查…";
+        try
+        {
+            var info = await _updateClient.CheckAsync("pc", AppInfo.Version);
+            if (info is null)
+            {
+                UpdateButtonText = "检查更新";
+                IsUpdating = false;
+                MessageBox.Show(
+                    $"当前已是最新版本（v{AppInfo.Version}）。",
+                    "检查更新",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                return;
+            }
+
+            var sizeText = info.Size > 0 ? $"{info.Size / 1024d / 1024d:F1} MB" : "大小未知";
+            var notes = string.IsNullOrWhiteSpace(info.Notes) ? "（无更新说明）" : info.Notes.Trim();
+            var answer = MessageBox.Show(
+                $"发现新版本 v{info.Version}（当前 v{AppInfo.Version}）\n升级包大小：{sizeText}\n\n更新内容：\n{notes}\n\n是否立即下载并升级？下载完成后程序会自动替换当前版本并重新启动。",
+                "发现新版本",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Information);
+            if (answer != MessageBoxResult.Yes)
+            {
+                UpdateButtonText = "检查更新";
+                return;
+            }
+
+            UpdateButtonText = "准备下载…";
+            Directory.CreateDirectory(UpdateInstaller.DownloadDirectory);
+            var destination = UpdateInstaller.DownloadPathFor(info);
+            var lastPercent = -1;
+            var progress = new Progress<double>(value =>
+            {
+                var percent = (int)Math.Round(Math.Clamp(value, 0d, 1d) * 100d);
+                if (percent != lastPercent)
+                {
+                    lastPercent = percent;
+                    UpdateButtonText = $"下载中 {percent}%";
+                }
+            });
+
+            await _updateClient.DownloadAsync(info, destination, progress);
+            UpdateButtonText = "正在安装…";
+            UpdateInstaller.Launch(destination);
+            _isExitingForUpdate = true;
+            _exitApplication();
+        }
+        catch (Exception ex)
+        {
+            UpdateButtonText = "检查更新";
+            MessageBox.Show(
+                "检查更新或下载升级包失败：\n" + ex.Message,
+                "LanScan Bridge 更新",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
+        finally
+        {
+            if (!_isExitingForUpdate)
+            {
+                IsUpdating = false;
+            }
+        }
+    }
 
     // ------------------------------------------------------------------ helpers
 

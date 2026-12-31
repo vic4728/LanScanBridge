@@ -81,7 +81,7 @@ ExpectHello ──(hello 携带有效 token)──► Authenticated ──► he
 示例：
 
 ```json
-{"type":"hello","protocol":1,"deviceId":"2aed9a1c-...","deviceName":"Pixel 10","appVersion":"1.0.0","token":"<base64url>"}
+{"type":"hello","protocol":1,"deviceId":"2aed9a1c-...","deviceName":"Pixel 10","appVersion":"1.0.1","token":"<base64url>"}
 {"type":"pair","code":"123456"}
 {"type":"scan","scanId":"9d8b6f8d-...","code":"DS-1704ZJ","format":"CODE_128","scannedAt":1798656396000}
 {"type":"ping"}

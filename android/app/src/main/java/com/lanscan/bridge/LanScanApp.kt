@@ -9,6 +9,7 @@ import com.lanscan.bridge.data.db.KnownHostDao
 import com.lanscan.bridge.data.db.ScanDao
 import com.lanscan.bridge.net.BridgeClient
 import com.lanscan.bridge.net.DiscoveryManager
+import com.lanscan.bridge.net.UpdateClient
 
 /** Application-wide singletons: SQLite database, settings, feedback and network managers. */
 class AppContainer(context: Context) {
@@ -28,6 +29,7 @@ class AppContainer(context: Context) {
     )
 
     val discovery: DiscoveryManager = DiscoveryManager(settingsStore)
+    val updateClient: UpdateClient = UpdateClient()
 }
 
 class LanScanApp : Application() {

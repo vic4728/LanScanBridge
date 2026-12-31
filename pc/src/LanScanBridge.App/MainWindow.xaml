@@ -93,7 +93,12 @@
                 </Viewbox>
 
                 <StackPanel Grid.Column="1" Margin="13,0,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="LanScan Bridge" FontSize="22" FontWeight="Bold" Foreground="#F8FAFC" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="LanScan Bridge" FontSize="22" FontWeight="Bold" Foreground="#F8FAFC" />
+                        <Border Background="#16243A" CornerRadius="8" Padding="7,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding AppVersionText}" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" />
+                        </Border>
+                    </StackPanel>
                     <TextBlock Text="手机扫码枪 · 后台接收端 / USB 扫码枪键盘模拟" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0" />
                 </StackPanel>
 
@@ -104,7 +109,9 @@
                             <TextBlock Text="{Binding HeaderStatusText}" Foreground="{Binding StatusPillForeground}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" />
                         </StackPanel>
                     </Border>
-                    <Button Content="隐藏到托盘" Style="{StaticResource SecondaryButton}" Command="{Binding HideToTrayCommand}" Margin="12,0,0,0" />
+                    <Button Content="{Binding UpdateButtonText}" Style="{StaticResource SecondaryButton}" Command="{Binding CheckUpdateCommand}" Margin="12,0,0,0" MinWidth="92"
+                            ToolTip="从 qr.viclai.top 检测新版本并在线升级" />
+                    <Button Content="隐藏到托盘" Style="{StaticResource SecondaryButton}" Command="{Binding HideToTrayCommand}" Margin="8,0,0,0" />
                     <Button Content="退出" Style="{StaticResource DangerGhostButton}" Command="{Binding ExitCommand}" Height="34" Margin="6,0,0,0" />
                 </StackPanel>
             </Grid>

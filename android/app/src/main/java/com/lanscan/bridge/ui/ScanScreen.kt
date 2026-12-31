@@ -48,6 +48,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -84,8 +85,11 @@ import com.lanscan.bridge.scanner.CaptureMode
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.min
 
-/** How long the capture key must be held before continuous scanning engages. */
+/** How long the scan key must be held before continuous scanning engages. */
 private const val LONG_PRESS_MS = 350L
+
+/** How long a held continuous scan must last before it locks and keeps running after release. */
+private const val LOCK_HOLD_MS = 5000L
 
 @Composable
 fun ScanScreen(
@@ -209,6 +213,7 @@ fun ScanScreen(
             onHoldStart = {
                 if (hasPermission) viewModel.onCaptureHoldStart() else permissionLauncher.launch(Manifest.permission.CAMERA)
             },
+            onHoldLock = { viewModel.onCaptureHoldLock() },
             onHoldEnd = { viewModel.onCaptureHoldEnd() },
         )
 
@@ -217,10 +222,13 @@ fun ScanScreen(
             LastScanCard(lastScan = lastScan!!)
         } else {
             Spacer(Modifier.height(8.dp))
-            val hint = if (connected != null && captureMode == CaptureMode.IDLE) {
-                "采集已关闭：只预览不发送，避免误扫。单击采集键扫一个条码，按住可连续扫码。"
-            } else {
-                "扫描结果会实时显示在这里，并自动发送到电脑。"
+            val hint = when {
+                connected == null -> "连接电脑后，扫码结果会自动键入当前窗口。"
+                captureMode == CaptureMode.IDLE ->
+                    "采集已关闭：只预览不发送，避免误扫。单击「扫码」扫一个条码，按住可连续扫码，按住 5 秒自动锁定连续扫码。"
+                captureMode == CaptureMode.LOCKED ->
+                    "连续扫码已锁定：对准条码逐个扫描，单击「扫码」键解除锁定。"
+                else -> "扫描结果会实时显示在这里，并自动发送到电脑。"
             }
             Text(
                 text = hint,
@@ -242,7 +250,7 @@ fun ScanScreen(
 @Composable
 private fun ConnectionBanner(connected: LinkState.Connected?, onOpenConnect: () -> Unit) {
     val (dotColor, title, subtitle) = if (connected != null) {
-        Triple(OkColor, "已连接 · ${connected.serverName}", "按下方采集键开启采集，扫码结果自动键入电脑")
+        Triple(OkColor, "已连接 · ${connected.serverName}", "按下方「扫码」键开启采集，扫码结果自动键入电脑")
     } else {
         Triple(WarnColor, "尚未连接电脑", "先在同一 Wi-Fi 下连接电脑，再开始扫码")
     }
@@ -303,11 +311,17 @@ private fun PreviewStatusChip(
             background = Color(0xCC2A1E05),
             border = WarnColor.copy(alpha = 0.55f),
         )
-        else -> ChipStyle(
+        mode == CaptureMode.CONTINUOUS -> ChipStyle(
             text = "连续采集 · 松开停止",
             foreground = AccentColor,
             background = Color(0xCC04201E),
             border = AccentColor.copy(alpha = 0.55f),
+        )
+        else -> ChipStyle(
+            text = "连续扫码已锁定 · 单击解除",
+            foreground = AccentColor,
+            background = Color(0xCC04201E),
+            border = AccentColor,
         )
     }
     Surface(
@@ -328,8 +342,10 @@ private fun PreviewStatusChip(
 }
 
 /**
- * Capture key. A short tap arms a single scan (one barcode, then capture stops; tapping again
- * cancels). Holding engages continuous capture, which lasts exactly as long as the key is held.
+ * Scan key. A short tap arms a single scan (one barcode, then capture stops; tapping again
+ * cancels). Holding engages continuous capture, which lasts while the key is held; holding for
+ * five seconds locks continuous capture so it keeps running after release, and a tap while
+ * locked unlocks it back to idle.
  */
 @Composable
 private fun CaptureButton(
@@ -337,33 +353,38 @@ private fun CaptureButton(
     connected: Boolean,
     onTap: () -> Unit,
     onHoldStart: () -> Unit,
+    onHoldLock: () -> Unit,
     onHoldEnd: () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
     var pressed by remember { mutableStateOf(false) }
     val active = mode != CaptureMode.IDLE
+    val currentOnTap by rememberUpdatedState(onTap)
+    val currentOnHoldStart by rememberUpdatedState(onHoldStart)
+    val currentOnHoldLock by rememberUpdatedState(onHoldLock)
+    val currentOnHoldEnd by rememberUpdatedState(onHoldEnd)
 
     val containerColor = when (mode) {
         CaptureMode.IDLE -> if (connected) CardHigh else CardBg
         CaptureMode.SINGLE -> WarnColor
-        CaptureMode.CONTINUOUS -> AccentColor
+        CaptureMode.CONTINUOUS, CaptureMode.LOCKED -> AccentColor
     }
     val contentColor = when (mode) {
         CaptureMode.IDLE -> if (connected) AccentColor else TextSecondary
         CaptureMode.SINGLE -> Color(0xFF2B1D02)
-        CaptureMode.CONTINUOUS -> AccentInk
+        CaptureMode.CONTINUOUS, CaptureMode.LOCKED -> AccentInk
     }
     val borderColor = when (mode) {
         CaptureMode.IDLE -> if (connected) AccentColor.copy(alpha = 0.55f) else BorderColor
         CaptureMode.SINGLE -> WarnColor
-        CaptureMode.CONTINUOUS -> AccentColor
+        CaptureMode.CONTINUOUS, CaptureMode.LOCKED -> AccentColor
     }
     val title: String
     val subtitle: String
     when (mode) {
         CaptureMode.IDLE -> {
-            title = if (connected) "开始采集" else "连接电脑后可采集"
-            subtitle = "单击：单个扫码 · 按住：连续扫码"
+            title = if (connected) "扫码" else "连接电脑后可扫码"
+            subtitle = "单击单扫 · 按住连扫 · 5 秒锁定"
         }
         CaptureMode.SINGLE -> {
             title = "单次采集 · 对准一个条码"
@@ -371,7 +392,11 @@ private fun CaptureButton(
         }
         CaptureMode.CONTINUOUS -> {
             title = "连续采集中 · 松开即停"
-            subtitle = "对准条码逐个扫描"
+            subtitle = "按住满 5 秒自动锁定连续扫码"
+        }
+        CaptureMode.LOCKED -> {
+            title = "连续扫码已锁定"
+            subtitle = "单击「扫码」键解除锁定"
         }
     }
 
@@ -392,17 +417,29 @@ private fun CaptureButton(
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
                     pressed = true
-                    val releasedBeforeTimeout: Boolean? = withTimeoutOrNull(LONG_PRESS_MS) {
+                    val releasedEarly: Boolean? = withTimeoutOrNull(LONG_PRESS_MS) {
                         waitForUpOrCancellation() != null
                     }
-                    if (releasedBeforeTimeout == null) {
-                        // Held long enough: continuous capture runs until the key is released.
-                        if (connected) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onHoldStart()
-                        waitForUpOrCancellation()
-                        onHoldEnd()
-                    } else if (releasedBeforeTimeout) {
-                        onTap()
+                    when {
+                        releasedEarly == null -> {
+                            // Held long enough: continuous scanning while the key stays down.
+                            if (connected) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            currentOnHoldStart()
+                            val releasedBeforeLock: Boolean? = withTimeoutOrNull(LOCK_HOLD_MS) {
+                                waitForUpOrCancellation() != null
+                            }
+                            if (releasedBeforeLock == null) {
+                                // Held for five seconds: lock continuous scanning after release.
+                                if (connected) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                currentOnHoldLock()
+                                waitForUpOrCancellation()
+                                currentOnHoldEnd()
+                            } else if (releasedBeforeLock) {
+                                currentOnHoldEnd()
+                            }
+                        }
+                        releasedEarly -> currentOnTap()
+                        else -> Unit
                     }
                     pressed = false
                 }
@@ -469,7 +506,7 @@ private fun ScanFrameOverlay(mode: CaptureMode, modifier: Modifier = Modifier) {
     val baseColor = when (mode) {
         CaptureMode.IDLE -> TextSecondary
         CaptureMode.SINGLE -> WarnColor
-        CaptureMode.CONTINUOUS -> AccentColor
+        CaptureMode.CONTINUOUS, CaptureMode.LOCKED -> AccentColor
     }
     val transition = rememberInfiniteTransition(label = "framePulse")
     val pulse by transition.animateFloat(

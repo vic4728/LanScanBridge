@@ -79,7 +79,47 @@ class CaptureControllerTest {
     }
 
     @Test
-    fun resetStopsSingleAndContinuousCapture() {
+    fun holdForFiveSecondsLocksContinuousCaptureAcrossReleaseAndDetections() {
+        val controller = CaptureController()
+        controller.onHoldStart()
+        assertTrue(controller.onHoldLock())
+        assertEquals(CaptureMode.LOCKED, controller.mode)
+        assertTrue(controller.isActive)
+        // Releasing the key must not stop the locked continuous scan.
+        controller.onHoldEnd()
+        assertEquals(CaptureMode.LOCKED, controller.mode)
+        repeat(4) { controller.onDetectionAccepted() }
+        assertEquals(CaptureMode.LOCKED, controller.mode)
+        // Holding again while locked does nothing.
+        assertFalse(controller.onHoldStart())
+        assertFalse(controller.onHoldLock())
+        assertEquals(CaptureMode.LOCKED, controller.mode)
+    }
+
+    @Test
+    fun tappingLockedContinuousCaptureUnlocksToIdle() {
+        val controller = CaptureController()
+        controller.onHoldStart()
+        controller.onHoldLock()
+        assertEquals(CaptureMode.LOCKED, controller.mode)
+        assertEquals(CaptureMode.IDLE, controller.onTap())
+        assertFalse(controller.isActive)
+    }
+
+    @Test
+    fun onlyAHeldContinuousCaptureCanBeLocked() {
+        val controller = CaptureController()
+        assertFalse(controller.onHoldLock())
+        assertEquals(CaptureMode.IDLE, controller.mode)
+
+        controller.onTap()
+        assertFalse(controller.onHoldLock())
+        assertEquals(CaptureMode.SINGLE, controller.mode)
+        assertTrue(controller.isActive)
+    }
+
+    @Test
+    fun resetStopsSingleContinuousAndLockedCapture() {
         val controller = CaptureController()
         controller.onTap()
         controller.reset()
@@ -90,6 +130,15 @@ class CaptureControllerTest {
         assertEquals(CaptureMode.IDLE, controller.mode)
         // Release after reset must not change anything.
         controller.onHoldEnd()
+        assertEquals(CaptureMode.IDLE, controller.mode)
+
+        controller.onHoldStart()
+        controller.onHoldLock()
+        controller.reset()
+        assertEquals(CaptureMode.IDLE, controller.mode)
+        controller.onHoldEnd()
+        assertEquals(CaptureMode.IDLE, controller.mode)
+        controller.onDetectionAccepted()
         assertEquals(CaptureMode.IDLE, controller.mode)
     }
 }
