@@ -8,13 +8,13 @@
   <img src="https://img.shields.io/badge/Android-Kotlin%20%C2%B7%20Compose%20%C2%B7%20Room-3DDC84?style=flat-square&logo=kotlin&logoColor=white" alt="Android">
   <img src="https://img.shields.io/badge/Storage-SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite">
   <img src="https://img.shields.io/badge/Protocol-JSON%20Lines%20v1-0EA5E9?style=flat-square" alt="Protocol">
-  <img src="https://img.shields.io/badge/Version-1.0.1-14B8A6?style=flat-square" alt="Version">
+  <img src="https://img.shields.io/badge/Version-1.0.2-14B8A6?style=flat-square" alt="Version">
 </p>
 
 <p align="center">
-  <a href="https://github.com/vic4728/LanScanBridge/releases/download/v1.0.1/LanScanBridge.exe"><img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-PC%20%E7%AB%AF%20%C2%B7%20LanScanBridge.exe-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Download PC"></a>
-  <a href="https://github.com/vic4728/LanScanBridge/releases/download/v1.0.1/LanScanBridge-1.0.1-debug.apk"><img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-Android%20%E7%AB%AF%20%C2%B7%20APK-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Download Android"></a>
-  <a href="https://github.com/vic4728/LanScanBridge/releases"><img src="https://img.shields.io/badge/Releases-v1.0.1-334155?style=flat-square&logo=github&logoColor=white" alt="Releases"></a>
+  <a href="https://github.com/vic4728/LanScanBridge/releases/download/v1.0.2/LanScanBridge.exe"><img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-PC%20%E7%AB%AF%20%C2%B7%20LanScanBridge.exe-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Download PC"></a>
+  <a href="https://github.com/vic4728/LanScanBridge/releases/download/v1.0.2/LanScanBridge-1.0.2-debug.apk"><img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-Android%20%E7%AB%AF%20%C2%B7%20APK-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Download Android"></a>
+  <a href="https://github.com/vic4728/LanScanBridge/releases"><img src="https://img.shields.io/badge/Releases-v1.0.2-334155?style=flat-square&logo=github&logoColor=white" alt="Releases"></a>
 </p>
 
 **LanScan Bridge** 是一套「Android 扫码端 + Windows 后台接收端」的局域网扫码方案，使用 **C#（WPF / .NET 10）+ Kotlin（Jetpack Compose）+ SQLite** 实现。手机与电脑处于同一 Wi‑Fi 时自动发现、配对连接，扫码后把条码实时发送给电脑，由后台进程逐字符键入当前焦点窗口并自动回车——使用体验与 USB 扫码枪的键盘模式（HID Keyboard Wedge）一致。
@@ -252,14 +252,14 @@
 ```json
 {
   "platform": "android",
-  "version": "1.0.1",
-  "versionCode": 2,
-  "url": "https://qr.viclai.top/files/android/LanScanBridge-1.0.1-debug.apk",
-  "size": 41524065,
-  "sha256": "38bbaf0f01144120ba97d94acd15475577e4cd7991faacb5960fd390441be901",
-  "notes": "1. 扫码键文案改为「扫码」……",
+  "version": "1.0.2",
+  "versionCode": 3,
+  "url": "https://qr.viclai.top/files/android/LanScanBridge-1.0.2-debug.apk",
+  "size": 41366797,
+  "sha256": "b7233f792ce18effae7f856a8784678b9bfe3e3a447353313d3bbb5e9ad44aa7",
+  "notes": "1. 启动后自动检查更新，发现新版本时设置页「版本更新」显示绿色边框按钮「● 发现新版本」。……",
   "mandatory": false,
-  "publishedAt": "2026-12-31T09:20:00Z"
+  "publishedAt": "2026-12-31T10:14:00Z"
 }
 ```
 
@@ -358,7 +358,7 @@ sequenceDiagram
 
 ### 手机端（Android 8.0+）
 
-1. 从 [Releases](https://github.com/vic4728/LanScanBridge/releases/latest) 或 [`https://qr.viclai.top`](https://qr.viclai.top) 下载 `LanScanBridge-1.0.1-debug.apk` 并安装（需允许「安装未知来源应用」）。
+1. 从 [Releases](https://github.com/vic4728/LanScanBridge/releases/latest) 或 [`https://qr.viclai.top`](https://qr.viclai.top) 下载 `LanScanBridge-1.0.2-debug.apk` 并安装（需允许「安装未知来源应用」）。
 2. 打开应用并授予**相机权限**，默认进入「扫码」页。
 3. 切到「连接」页，稍候片刻，同一 Wi‑Fi 下的电脑会出现在「局域网中的电脑」列表，点击连接/配对并输入 6 位配对码。路由器禁用广播或跨网段时，点击「手动输入 IP 地址连接」（端口默认 `45679`）。
 4. 连接成功后回到「扫码」页：默认待机，对准条码后**单击**「扫码」键扫一个，或**按住**连续扫码，松开即停；按住满 5 秒自动锁定连续扫码，单击即解除。
@@ -509,7 +509,7 @@ flowchart LR
 # PC：单元测试 + 自包含单文件发布（输出 dist\pc\LanScanBridge.exe）
 .\scripts\build-pc.ps1
 
-# Android：JVM 单元测试 + Debug APK（输出 dist\android\LanScanBridge-1.0.1-debug.apk）
+# Android：JVM 单元测试 + Debug APK（输出 dist\android\LanScanBridge-1.0.2-debug.apk）
 .\scripts\build-android.ps1
 
 # 或直接使用原始命令
@@ -531,7 +531,7 @@ cd android; .\gradlew.bat testDebugUnitTest assembleDebug
 - **Android 模拟器联调（Pixel_10，Android 16，x86_64）**：安装与相机授权、手动 `10.0.2.2` 连接、首次配对、令牌免密重连（重启电脑端后自动恢复）、虚拟场景识别 Code 128 条码 `DS-1704ZJ` 并键入电脑记事本、手动输入条码、历史记录与设置页。
 - **采集键专项（模拟器）**：待机 8 秒内画面中有条码但电脑端 0 条记录；单击产生 1 条后自动回待机；按压 1 秒处于「连续采集 · 松开停止」，继续按住满 5 秒自动转为「连续扫码已锁定 · 单击解除」，松手后仍保持锁定并继续产生记录，单击「扫码」键后恢复「采集已关闭 · 防误扫」；电脑端 `bridge.db` 的 `scans` 表与界面统计同步记录。
 - **在线升级专项（实测）**：服务端证书、`/api/version/{pc,android}`、`/files/...`、`/` 均由 `curl` 与浏览器验证；**PC** 端将临时元数据调为 v1.0.2 后，启动约 1.5 秒后台自动检查发现新版本，顶栏「检查更新」按钮变为绿色边框并显示「● 发现新版本」（圆点为绿色）；点击后弹出无边框深色主题弹窗「发现新版本 v1.0.2 / 当前版本 v1.0.1 · 升级包大小 73.2 MB」与更新内容，含红色「取消」与蓝色「更新」；点击「更新」后弹窗切换为绿色进度条与百分比（截屏 25% 状态）；下载完成（限速 3 MB/s 的临时测试链路）后弹窗自动关闭、旧进程退出、新版本自动运行并以 `--show` 重新显示控制面板，`%LOCALAPPDATA%\LanScanBridge\updates\LanScanBridge-1.0.2.exe` 与 `dist\pc\LanScanBridge.exe` 哈希均与测试发布包一致。**Android** 端将临时元数据调为 v1.0.2 后，设置页显示「发现新版本 v1.0.2（39.6 MB）」与绿色边框「● 发现新版本」按钮；点击弹出主题弹窗（标题「发现新版本 v1.0.2」、当前版本与包大小、更新内容、红色「取消」与蓝色「更新」）；点击「更新」后弹窗显示「正在下载 v1.0.2」、绿色进度条与百分比（截屏 21% / 31%）；下载完成并校验 SHA-256 后**自动**弹出系统安装器「Update this app? · LanScan Bridge」（无需再次点击）→ 点击「Update」→ 系统显示「App updated」→ 点击「Open」应用正常运行；另将 `REQUEST_INSTALL_PACKAGES` 置为忽略后复测权限分支：下载完成自动跳转「Install unknown apps → LanScan Bridge」设置页，授权后按返回键，应用 `onResume` 自动拉起安装器并安装成功。两条分支测试后均将服务端恢复为 v1.0.1 正式元数据并删除临时测试文件。
-- **更新服务发布一致性**：`qr.viclai.top` 上 `pc.json` / `android.json` 的 `size`、`sha256` 与实测发布包逐字节一致（PC 76,739,240 字节，`74b1bbb2…`；Android 41,524,065 字节，`38bbaf0f…`）。
+- **更新服务发布一致性**：`qr.viclai.top` 上 1.0.2 的 `pc.json` / `android.json` 中 `size`、`sha256` 与发布包逐字节一致（PC 76,744,377 字节，`3e672284…`；Android 41,366,797 字节，`b7233f79…`）；下载首页、文件长度与版本号已同步更新，GitHub Release `v1.0.2` 资产与服务器一致。
 - **品牌图标专项**：PE 资源校验 `icon.ico` 7/7 帧原样嵌入；托盘空闲 / 已连接（青点）/ 暂停（琥珀点）三态截屏校验；控制面板顶栏、Android 桌面图标与设置页矢量 logo 截屏校验。
 - **尚未在真机验证**：物理手机与电脑同 Wi‑Fi 的 UDP 广播自动发现（PC 侧 UDP 响应与 Android 侧协议均已分别验证，模拟器用户态网络不转发 LAN 广播）；真机连续扫码手感与弱光 / 多码制识别。
 

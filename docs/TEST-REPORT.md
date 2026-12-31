@@ -1,6 +1,6 @@
 # 测试与验证报告
 
-日期：2026-12-31 ｜ 版本：1.0.1 ｜ 协议版本：1
+日期：2026-12-31 ｜ 版本：1.0.2 ｜ 协议版本：1
 
 ## 1. 测试环境
 
@@ -61,6 +61,8 @@
 | --- | --- | --- |
 | `dist/pc/LanScanBridge.exe` | `dotnet publish … -c Release -r win-x64 --self-contained -p:PublishSingleFile=true` | 成功，76,739,240 字节单文件；文件版本 1.0.1.0，SHA-256 `74b1bbb2fa401e6e2c07a9afc4eb77ae3c83100a685ab60a04115b266956c76c` |
 | `dist/android/LanScanBridge-1.0.1-debug.apk` | `gradlew.bat assembleDebug`（`scripts\build-android.ps1`） | 成功，41,524,065 字节（debug 签名，含 ML Kit 离线模型）；versionCode 2 / versionName 1.0.1，SHA-256 `38bbaf0f01144120ba97d94acd15475577e4cd7991faacb5960fd390441be901` |
+| `dist/pc/LanScanBridge.exe`（1.0.2 发布版） | `scripts\build-pc.ps1` | 成功，76,744,377 字节单文件；文件版本 1.0.2.0，SHA-256 `3e672284bf2cda12a3f3264f548fc1e533d4edb4e81f41a1eda1ed92f9aafdf7`；xUnit 42/42 通过 |
+| `dist/android/LanScanBridge-1.0.2-debug.apk` | `scripts\build-android.ps1` | 成功，41,366,797 字节；`aapt dump badging` 确认 versionCode 3 / versionName 1.0.2；SHA-256 `b7233f792ce18effae7f856a8784678b9bfe3e3a447353313d3bbb5e9ad44aa7`；JUnit 25/25 通过 |
 
 ## 3. 电脑端实测（Python socket 模拟手机 + 真实 Windows 输入）
 
@@ -239,6 +241,15 @@
 
 说明：测试用 APK 与已安装应用的 `versionCode/versionName` 相同（均为 2 / 1.0.1），系统安装器以覆盖安装方式完成并更新 `lastUpdateTime`；正式发布新版本后版本号随之变化。测试用限速链路仅为观察进度条中间态，正式发布元数据指向正常文件路径。
 
+**1.0.2 正式发布记录**
+
+| 项目 | 结果 |
+| --- | --- |
+| 版本号 | PC `AppInfo.Version = 1.0.2`、`<Version>1.0.2</Version>`、文件版本 1.0.2.0；Android `versionCode 3` / `versionName 1.0.2`；`scripts/build-android.ps1` 默认输出 `LanScanBridge-1.0.2-debug.apk` |
+| 服务端（`qr.viclai.top`） | `/files/pc/LanScanBridge-1.0.2.exe`（76,744,377 字节）与 `/files/android/LanScanBridge-1.0.2-debug.apk`（41,366,797 字节）已上传，服务器端 `sha256sum` 与本地发布包一致；`/api/version/{pc,android}.json` 已更新为 1.0.2 / versionCode 3，`size`、`sha256`、`url`、`notes`、`publishedAt` 齐全；首页 `/` 版本徽标、更新说明、下载链接、大小与 SHA-256 同步更新；`curl` 校验元数据、`HEAD` 文件均返回 200 且 `Content-Length` 正确 |
+| GitHub | 提交并推送 `main`；创建 Release `v1.0.2` 并上传 `LanScanBridge.exe` 与 `LanScanBridge-1.0.2-debug.apk`，与 `qr.viclai.top` 托管文件逐字节一致 |
+| 旧版本文件 | 服务器保留 1.0.1 旧包（供历史链接），元数据与首页均已指向 1.0.2 |
+
 ---
 
 ## 5. 结论
@@ -248,6 +259,6 @@
   自动发现协议（PC 侧）、手动连接、首次配对、令牌免密重连、真实相机扫码识别、扫码键（待机防误扫 / 单击单次 /
   按住连续 / 按住满 5 秒锁定 / 单击解除）、条码键入与自动回车、手动补录、SQLite 持久化、历史与设置界面，
   以及 PC 与 Android 的在线检查、下载、校验与安装全流程均工作正常。
-- 发布产物已生成于 `dist/`：`pc/LanScanBridge.exe`（自包含单文件，76,739,240 字节）与 `android/LanScanBridge-1.0.1-debug.apk`（41,524,065 字节），并与 `qr.viclai.top` 上托管的版本元数据一致。
+- 发布产物已生成于 `dist/`：`pc/LanScanBridge.exe`（自包含单文件，76,744,377 字节，版本 1.0.2）与 `android/LanScanBridge-1.0.2-debug.apk`（41,366,797 字节，versionCode 3 / versionName 1.0.2），并与 `qr.viclai.top` 上托管的版本元数据及 GitHub Release `v1.0.2` 一致。
 - 本轮（版本更新交互改版）在两端完成：发现新版本时更新按钮变为绿色边框「● 发现新版本」→ 点击弹出与程序主题一致的更新弹窗展示更新内容（蓝色「更新」/ 红色「取消」）→ 绿色进度条与百分比 → 下载完成自动运行安装包；PC 端与 Android 模拟器端均实测通过全链路（含 Android 未授权时跳转设置页、授权返回后自动安装分支），自动化测试保持 PC 42/42、Android 25/25 全部通过。
 - 建议下一步：在真实手机 + 真实 Wi‑Fi 路由器环境下复测「自动发现」、连续扫码手感与 5 秒锁定触感，随后按需配置正式签名发布；发布新版本时按 README 第 5 节替换 `/www/wwwroot/qr.viclai.top/files/` 与 `api/version/*.json`。

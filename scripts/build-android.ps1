@@ -1,6 +1,6 @@
 # Builds the Android scanner app: runs JVM unit tests, assembles the debug APK and copies it to dist.
 param(
-    [string]$ApkName = "LanScanBridge-1.0.1-debug.apk"
+    [string]$ApkName = "LanScanBridge-1.0.2-debug.apk"
 )
 
 $ErrorActionPreference = "Stop"
