@@ -9,17 +9,16 @@ import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 
-/** One recognised barcode: raw content plus the canonical symbology name used by the protocol. */
-data class ScannedCode(val code: String, val format: String)
-
 /**
  * CameraX analyzer backed by ML Kit on-device barcode scanning. All common 1D and 2D symbologies
  * are enabled. Every completed frame is reported through [onFrame] on ML Kit's callback thread,
  * including frames without any barcode, so callers can distinguish "still in view" from "gone".
+ * Each code carries its bounding box normalised to the upright camera frame so the UI can place
+ * tappable markers over the preview when several codes are visible at once.
  */
 class BarcodeAnalyzer(
     private val isActive: () -> Boolean = { true },
-    private val onFrame: (List<ScannedCode>) -> Unit,
+    private val onFrame: (FrameScan) -> Unit,
 ) : ImageAnalysis.Analyzer {
 
     private val scanner: BarcodeScanner = BarcodeScanning.getClient(
@@ -36,15 +35,28 @@ class BarcodeAnalyzer(
             imageProxy.close()
             return
         }
-        val input = InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees)
+        // ML Kit reports bounding boxes in the upright (rotation-applied) image, whose width and
+        // height swap when the sensor frame is rotated by 90 or 270 degrees.
+        val rotation = imageProxy.imageInfo.rotationDegrees
+        val quarterTurn = rotation == 90 || rotation == 270
+        val uprightWidth = if (quarterTurn) imageProxy.height else imageProxy.width
+        val uprightHeight = if (quarterTurn) imageProxy.width else imageProxy.height
+        val input = InputImage.fromMediaImage(mediaImage, rotation)
         scanner.process(input)
             .addOnSuccessListener { barcodes ->
                 val found = ArrayList<ScannedCode>(barcodes.size)
                 for (barcode in barcodes) {
                     val value = barcode.rawValue?.takeIf { it.isNotEmpty() } ?: continue
-                    found += ScannedCode(value, formatName(barcode.format))
+                    val box = barcode.boundingBox?.let { rect ->
+                        normalizeBoundingBox(
+                            rect.left, rect.top, rect.right, rect.bottom,
+                            uprightWidth, uprightHeight,
+                        )
+                    }
+                    found += ScannedCode(value, formatName(barcode.format), box)
                 }
-                onFrame(found)
+                val aspect = if (uprightHeight > 0) uprightWidth.toFloat() / uprightHeight else 1f
+                onFrame(FrameScan(found, aspect))
             }
             .addOnCompleteListener { imageProxy.close() }
     }

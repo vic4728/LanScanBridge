@@ -64,6 +64,15 @@ class ScanDebounce(intervalMs: Long) {
         return lockedCode
     }
 
+    /**
+     * True while a locked code is still present in [codes]; in that state the scanner stays
+     * suppressed, so multiple visible codes must not open the multi-code chooser either.
+     */
+    fun isHoldingInView(codes: List<String>): Boolean {
+        val locked = lockedCode ?: return false
+        return codes.contains(locked)
+    }
+
     /** Remembers a manually submitted code so the camera does not resend it while it stays in view. */
     fun noteManual(code: String, nowMs: Long) {
         lockedCode = code

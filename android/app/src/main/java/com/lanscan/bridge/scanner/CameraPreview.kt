@@ -2,6 +2,7 @@ package com.lanscan.bridge.scanner
 
 import android.os.Handler
 import android.os.Looper
+import androidx.camera.core.AspectRatio
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
@@ -23,13 +24,14 @@ import java.util.concurrent.Executors
  * Live back-camera preview plus barcode analysis. Barcode callbacks are marshalled onto the main
  * thread. [isActive] gates the analysis so frames are only decoded while capture is enabled;
  * camera failures (no permission, missing camera) are swallowed so the host screen keeps working
- * for manual entry.
+ * for manual entry. Preview and analysis share the same 4:3 aspect ratio so barcode boxes map
+ * straight onto the centre-cropped preview used for the multi-code selection markers.
  */
 @Composable
 fun CameraPreview(
     modifier: Modifier = Modifier,
     isActive: () -> Boolean,
-    onFrame: (List<ScannedCode>) -> Unit,
+    onFrame: (FrameScan) -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -55,15 +57,18 @@ fun CameraPreview(
             try {
                 val cameraProvider = future.get()
                 provider = cameraProvider
-                val preview = Preview.Builder().build().also {
-                    it.setSurfaceProvider(previewView.surfaceProvider)
-                }
+                val preview = Preview.Builder()
+                    .setTargetAspectRatio(AspectRatio.RATIO_4_3)
+                    .build().also {
+                        it.setSurfaceProvider(previewView.surfaceProvider)
+                    }
                 val analysis = ImageAnalysis.Builder()
+                    .setTargetAspectRatio(AspectRatio.RATIO_4_3)
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
                     .build()
-                val barcodeAnalyzer = BarcodeAnalyzer(isActive = { currentIsActive() }) { found ->
-                    mainHandler.post { currentOnFrame(found) }
+                val barcodeAnalyzer = BarcodeAnalyzer(isActive = { currentIsActive() }) { frame ->
+                    mainHandler.post { currentOnFrame(frame) }
                 }
                 analyzer = barcodeAnalyzer
                 analysis.setAnalyzer(executor, barcodeAnalyzer)

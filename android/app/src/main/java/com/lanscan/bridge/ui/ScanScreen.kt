@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -11,13 +13,16 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,9 +30,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -57,12 +64,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -70,6 +80,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -78,12 +89,16 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lanscan.bridge.LastScanUi
 import com.lanscan.bridge.MainViewModel
+import com.lanscan.bridge.R
 import com.lanscan.bridge.net.FormatLabels
 import com.lanscan.bridge.net.LinkState
 import com.lanscan.bridge.scanner.CameraPreview
 import com.lanscan.bridge.scanner.CaptureMode
+import com.lanscan.bridge.scanner.MultiSelectUi
+import com.lanscan.bridge.scanner.mapBoxToPreview
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** How long the scan key must be held before continuous scanning engages. */
 private const val LONG_PRESS_MS = 350L
@@ -100,6 +115,7 @@ fun ScanScreen(
     val linkState by viewModel.linkState.collectAsStateWithLifecycle()
     val lastScan by viewModel.lastScan.collectAsStateWithLifecycle()
     val captureMode by viewModel.captureMode.collectAsStateWithLifecycle()
+    val multiSelect by viewModel.multiSelect.collectAsStateWithLifecycle()
     val connected = linkState as? LinkState.Connected
 
     var hasPermission by remember {
@@ -153,12 +169,21 @@ fun ScanScreen(
                 CameraPreview(
                     modifier = Modifier.fillMaxSize(),
                     isActive = { captureMode != CaptureMode.IDLE },
-                    onFrame = { found -> viewModel.onCameraFrame(found) },
+                    onFrame = { frame -> viewModel.onCameraFrame(frame) },
                 )
                 ScanFrameOverlay(mode = captureMode, modifier = Modifier.fillMaxSize())
+                val choice = multiSelect
+                if (choice != null) {
+                    MultiCodeOverlay(
+                        choice = choice,
+                        onSelect = { code -> viewModel.selectMultiCode(code) },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
                 PreviewStatusChip(
                     connected = connected,
                     mode = captureMode,
+                    choosing = choice != null,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(top = 12.dp),
@@ -223,6 +248,8 @@ fun ScanScreen(
         } else {
             Spacer(Modifier.height(8.dp))
             val hint = when {
+                multiSelect != null ->
+                    "扫描到多个码：点击取景框内条码上的绿色箭头，选择要录入的那一个。"
                 connected == null -> "连接电脑后，扫码结果会自动键入当前窗口。"
                 captureMode == CaptureMode.IDLE ->
                     "采集已关闭：只预览不发送，避免误扫。单击「扫码」扫一个条码，按住可连续扫码，按住 5 秒自动锁定连续扫码。"
@@ -290,9 +317,16 @@ private data class ChipStyle(
 private fun PreviewStatusChip(
     connected: LinkState.Connected?,
     mode: CaptureMode,
+    choosing: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val style = when {
+        choosing -> ChipStyle(
+            text = "多码选择 · 点击绿色箭头录入",
+            foreground = OkColor,
+            background = Color(0xCC0B1220),
+            border = OkColor.copy(alpha = 0.7f),
+        )
         connected == null -> ChipStyle(
             text = "尚未连接电脑 · 扫码暂不生效",
             foreground = WarnColor,
@@ -497,6 +531,128 @@ private fun CaptureButton(
                 Spacer(Modifier.width(4.dp))
             }
         }
+    }
+}
+
+/** Touch target and visible size of a tappable code marker in the viewfinder. */
+private val MARKER_SIZE = 64.dp
+
+/**
+ * Shown over the camera preview when one frame contains several codes. Dims the preview, puts a
+ * pulsing QR_X marker on every detected code (positioned from the code's bounding box) and shows
+ * the hint at the bottom; tapping a marker selects that code.
+ */
+@Composable
+private fun MultiCodeOverlay(
+    choice: MultiSelectUi,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(modifier = modifier) {
+        val viewWidth = constraints.maxWidth.toFloat()
+        val viewHeight = constraints.maxHeight.toFloat()
+        val markerSizePx = with(LocalDensity.current) { MARKER_SIZE.toPx() }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0x52050A12))
+        )
+        choice.candidates.forEachIndexed { index, candidate ->
+            val box = candidate.box ?: return@forEachIndexed
+            val marker = mapBoxToPreview(box, choice.imageAspect, viewWidth, viewHeight)
+            SelectableCodeMarker(
+                index = index,
+                contentDescription = "选择第 ${index + 1} 个条码：${FormatLabels.label(candidate.format)}",
+                onClick = { onSelect(candidate.code) },
+                modifier = Modifier.offset {
+                    IntOffset(
+                        (marker.centerX - markerSizePx / 2f).roundToInt(),
+                        (marker.centerY - markerSizePx / 2f).roundToInt(),
+                    )
+                },
+            )
+        }
+        Surface(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            shape = RoundedCornerShape(50),
+            color = Color(0xE60B1220),
+            border = BorderStroke(1.dp, OkColor.copy(alpha = 0.6f)),
+        ) {
+            Text(
+                text = "扫描到多个码，请选择一个打开",
+                color = TextPrimary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+    }
+}
+
+/**
+ * One tappable marker: the QR_X green arrow icon on a pulsing scale with an expanding ring, so it
+ * reads as an animated prompt ("收缩动态显示"). Neighbouring markers are slightly out of phase.
+ */
+@Composable
+private fun SelectableCodeMarker(
+    index: Int,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val transition = rememberInfiniteTransition(label = "multiCodeMarker")
+    val phaseDelay = (index % 4) * 140
+    val pulse by transition.animateFloat(
+        initialValue = 0.84f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 720, delayMillis = phaseDelay, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "markerPulse",
+    )
+    val ring by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1300, delayMillis = phaseDelay, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "markerRing",
+    )
+    Box(
+        modifier = modifier
+            .size(MARKER_SIZE)
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+            .semantics {
+                role = Role.Button
+                this.contentDescription = contentDescription
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val base = size.minDimension / 2f
+            val radius = base * (0.58f + 0.42f * ring)
+            drawCircle(
+                color = OkColor.copy(alpha = (1f - ring) * 0.55f),
+                radius = radius,
+                style = Stroke(width = 2.dp.toPx()),
+            )
+        }
+        Image(
+            painter = painterResource(R.drawable.ic_qr_select),
+            contentDescription = null,
+            modifier = Modifier
+                .size(48.dp)
+                .graphicsLayer {
+                    scaleX = pulse
+                    scaleY = pulse
+                },
+        )
     }
 }
 

@@ -21,8 +21,10 @@ import com.lanscan.bridge.net.Protocol
 import com.lanscan.bridge.net.UpdateInfo
 import com.lanscan.bridge.scanner.CaptureController
 import com.lanscan.bridge.scanner.CaptureMode
+import com.lanscan.bridge.scanner.FrameScan
+import com.lanscan.bridge.scanner.MultiCodeChooser
+import com.lanscan.bridge.scanner.MultiSelectUi
 import com.lanscan.bridge.scanner.ScanDebounce
-import com.lanscan.bridge.scanner.ScannedCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -83,9 +85,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val updateClient = container.updateClient
     private val debounce = ScanDebounce(settingsStore.duplicateIntervalMs)
     private val capture = CaptureController()
+    private val chooser = MultiCodeChooser()
 
     private val _captureMode = MutableStateFlow(CaptureMode.IDLE)
     val captureMode: StateFlow<CaptureMode> = _captureMode.asStateFlow()
+
+    /** Non-null while several codes are visible and the user has to tap one in the viewfinder. */
+    private val _multiSelect = MutableStateFlow<MultiSelectUi?>(null)
+    val multiSelect: StateFlow<MultiSelectUi?> = _multiSelect.asStateFlow()
 
     private val _updateState = MutableStateFlow(UpdateUiState())
     val updateState: StateFlow<UpdateUiState> = _updateState.asStateFlow()
@@ -147,6 +154,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (wasConnected && !connected) {
                     debounce.reset()
                     capture.reset()
+                    closeChooser()
                     _captureMode.value = CaptureMode.IDLE
                     runCatching { scanDao.markPendingUnsent() }
                 }
@@ -274,6 +282,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             debounce.reset()
         }
         capture.onTap()
+        if (capture.mode == CaptureMode.IDLE) closeChooser()
         _captureMode.value = capture.mode
     }
 
@@ -281,6 +290,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun onCaptureHoldStart() {
         if (!ensureConnectedForCapture()) return
         debounce.reset()
+        closeChooser()
         capture.onHoldStart()
         _captureMode.value = capture.mode
     }
@@ -296,13 +306,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** The scan key was released or the press gesture was cancelled. */
     fun onCaptureHoldEnd() {
         capture.onHoldEnd()
+        if (capture.mode == CaptureMode.IDLE) closeChooser()
         _captureMode.value = capture.mode
     }
 
     /** Stops any active capture, e.g. when the scan screen is left or the app is paused. */
     fun cancelCapture() {
-        if (!capture.isActive && _captureMode.value == CaptureMode.IDLE) return
+        if (!capture.isActive && _captureMode.value == CaptureMode.IDLE && !chooser.active) return
         capture.reset()
+        closeChooser()
         _captureMode.value = CaptureMode.IDLE
     }
 
@@ -317,16 +329,63 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /**
      * Entry point for analysed camera frames. Frames are dropped entirely while capture is idle,
      * so aiming the camera at a barcode never sends anything until the capture key is used.
-     * While active, [ScanDebounce] emits a code once while it stays in view and only re-arms after
+     *
+     * When a frame shows two or more distinct codes at once, nothing is sent automatically:
+     * [MultiCodeChooser] takes over, the viewfinder shows a tappable marker on every code and
+     * [selectMultiCode] submits the one the user taps. Single-code frames keep the previous
+     * behaviour: [ScanDebounce] emits a code once while it stays in view and only re-arms after
      * it has been gone for the configured interval.
      */
-    fun onCameraFrame(found: List<ScannedCode>) {
+    fun onCameraFrame(frame: FrameScan) {
         if (!capture.isActive) return
-        val accepted = debounce.onFrame(found.map { it.code }, System.currentTimeMillis()) ?: return
-        val match = found.firstOrNull { it.code == accepted } ?: return
+        if (chooser.active) {
+            val stillChoosing = chooser.onFrame(frame.codes, frame.imageAspect)
+            publishChooser()
+            if (!stillChoosing) debounce.reset()
+            return
+        }
+        val codes = frame.codes.map { it.code }
+        val distinct = frame.codes.filter { it.box != null }.distinctBy { it.code }
+        if (distinct.size >= 2 && !debounce.isHoldingInView(codes)) {
+            chooser.open(distinct, frame.imageAspect)
+            publishChooser()
+            return
+        }
+        val accepted = debounce.onFrame(codes, System.currentTimeMillis()) ?: return
+        val match = frame.codes.firstOrNull { it.code == accepted } ?: return
         capture.onDetectionAccepted()
         _captureMode.value = capture.mode
         onBarcodeDetected(match.code, match.format, manual = false)
+    }
+
+    /**
+     * The user tapped the marker of [code] in the viewfinder while several codes were visible.
+     * Submits that code, then single capture disarms (continuous/locked capture keeps running)
+     * and the chosen code is suppressed until it leaves the view, so the same selection is not
+     * immediately offered or sent again.
+     */
+    fun selectMultiCode(code: String) {
+        if (!chooser.active) return
+        val picked = chooser.candidates.firstOrNull { it.code == code } ?: return
+        closeChooser()
+        debounce.noteManual(picked.code, System.currentTimeMillis())
+        capture.onDetectionAccepted()
+        _captureMode.value = capture.mode
+        onBarcodeDetected(picked.code, picked.format, manual = false)
+    }
+
+    private fun publishChooser() {
+        _multiSelect.value = if (chooser.active) {
+            MultiSelectUi(chooser.imageAspect, chooser.candidates)
+        } else {
+            null
+        }
+    }
+
+    private fun closeChooser() {
+        if (!chooser.active && _multiSelect.value == null) return
+        chooser.close()
+        _multiSelect.value = null
     }
 
     /**

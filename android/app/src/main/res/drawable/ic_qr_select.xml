@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Multi-code selection marker, converted 1:1 from img/QR_X.svg (green circle with a white arrow). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="400"
+    android:viewportHeight="400">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M203.54,297.06c-51.02,0 -92.52,-41.5 -92.52,-92.52s41.5,-92.52 92.52,-92.52 92.52,41.5 92.52,92.52 -41.5,92.52 -92.52,92.52Z" />
+    <path
+        android:fillColor="#CCCCCC"
+        android:pathData="M203.54,112.52c50.74,0 92.02,41.28 92.02,92.02s-41.28,92.02 -92.02,92.02 -92.02,-41.28 -92.02,-92.02 41.28,-92.02 92.02,-92.02M203.54,111.52c-51.37,0 -93.02,41.65 -93.02,93.02s41.65,93.02 93.02,93.02 93.02,-41.65 93.02,-93.02 -41.65,-93.02 -93.02,-93.02h0Z" />
+    <path
+        android:fillColor="#39B54A"
+        android:pathData="M203.54,119.46A85.08,85.08 0,1,1 203.54,289.62A85.08,85.08 0,1,1 203.54,119.46Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M203.54,271.21c4.88,0 8.86,-4.29 8.86,-9.52v-114.28c0,-5.24 -3.99,-9.52 -8.86,-9.52s-8.86,4.29 -8.86,9.52v114.28c0,5.24 3.99,9.52 8.86,9.52Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M174.34,192.24l35.48,-38.13c3.45,-3.7 3.45,-9.76 0,-13.46 -3.45,-3.7 -9.09,-3.7 -12.53,0l-35.48,38.13c-3.45,3.7 -3.45,9.76 0,13.46 3.45,3.7 9.09,3.7 12.53,0Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M232.74,192.24l-35.48,-38.13c-3.45,-3.7 -3.45,-9.76 0,-13.46 3.45,-3.7 9.09,-3.7 12.53,0l35.48,38.13c3.45,3.7 3.45,9.76 0,13.46 -3.45,3.7 -9.09,3.7 -12.53,0Z" />
+</vector>

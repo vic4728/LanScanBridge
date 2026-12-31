@@ -38,7 +38,7 @@
 
 命令：`gradlew.bat testDebugUnitTest`
 
-结果：**25 通过 / 0 失败 / 0 跳过**（`ProtocolTest` 11 项 + `CaptureControllerTest` 11 项 + `UpdateTest` 3 项）：
+结果：**35 通过 / 0 失败 / 0 跳过**（`ProtocolTest` 11 项 + `CaptureControllerTest` 11 项 + `UpdateTest` 3 项 + `MultiCodeTest` 10 项）：
 
 `discoverPacketHasMagicTypeProtocolAndDevice`、`validOfferIsParsedWithSourceAddress`、`invalidOffersAreRejected`、
 `helloContainsTokenOnlyWhenPresent`、`scanAndPairPacketsAreBuiltCorrectly`、`serverMessagesAreParsed`、
@@ -55,6 +55,8 @@
 
 版本更新（`UpdateTest`，3 项）：`comparesDottedNumericVersions`、`parsesUpdateMetadata`、`rejectsMetadataWithoutRequiredFields`。
 
+多码选择（`MultiCodeTest`，10 项）：`chooserOpensWithEveryVisibleCodeAndKeepsStableOrderAcrossFrames`（多码帧打开候选并随镜头更新识别框、顺序稳定）、`singleDroppedFrameDoesNotRemoveAMarker`（单帧漏检保留图标 2 帧后移除）、`chooserClosesWhenAllCodesLeaveTheViewfinder`（连续 3 帧无码自动关闭）、`newCodeInViewJoinsTheChooserAndDuplicatesAreCollapsed`（新码加入、同内容去重、无识别框忽略）、`openWithoutUsableBoxesStaysInactive`、`closeResetsEverything`、`boxMappingMatchesCentreCroppedPortraitPreview`（竖屏 1080×2000 `FILL_CENTER` 坐标换算）、`boxMappingFillsWidthForALandscapePreview`、`boundingBoxNormalisationClampsAndSkipsDegenerateRects`（识别框归一化、裁剪与退化矩形过滤）、`debounceReportsWhileALockedCodeIsStillInView`（持续在画面中的已选码保持抑制）。
+
 ### 2.3 构建产物
 
 | 产物 | 构建命令 | 结果 |
@@ -63,6 +65,7 @@
 | `dist/android/LanScanBridge-1.0.1-debug.apk` | `gradlew.bat assembleDebug`（`scripts\build-android.ps1`） | 成功，41,524,065 字节（debug 签名，含 ML Kit 离线模型）；versionCode 2 / versionName 1.0.1，SHA-256 `38bbaf0f01144120ba97d94acd15475577e4cd7991faacb5960fd390441be901` |
 | `dist/pc/LanScanBridge.exe`（1.0.2 发布版） | `scripts\build-pc.ps1` | 成功，76,744,377 字节单文件；文件版本 1.0.2.0，SHA-256 `3e672284bf2cda12a3f3264f548fc1e533d4edb4e81f41a1eda1ed92f9aafdf7`；xUnit 42/42 通过 |
 | `dist/android/LanScanBridge-1.0.2-debug.apk` | `scripts\build-android.ps1` | 成功，41,366,797 字节；`aapt dump badging` 确认 versionCode 3 / versionName 1.0.2；SHA-256 `b7233f792ce18effae7f856a8784678b9bfe3e3a447353313d3bbb5e9ad44aa7`；JUnit 25/25 通过 |
+| `dist/android/LanScanBridge-1.0.2-debug.apk`（多码选择改版构建，尚未发布） | `gradlew.bat testDebugUnitTest assembleDebug` | 成功，42,129,900 字节；versionCode 3 / versionName 1.0.2（与已发布 1.0.2 同版本号，待下次「发布」升级版本号）；SHA-256 `a739f6a5edd4f42baafd427f450c487ba1578a31af3ecda8fe408aecc3493b89`；JUnit 35/35 通过 |
 
 ## 3. 电脑端实测（Python socket 模拟手机 + 真实 Windows 输入）
 
@@ -250,6 +253,30 @@
 | GitHub | 提交并推送 `main`；创建 Release `v1.0.2` 并上传 `LanScanBridge.exe` 与 `LanScanBridge-1.0.2-debug.apk`，与 `qr.viclai.top` 托管文件逐字节一致 |
 | 旧版本文件 | 服务器保留 1.0.1 旧包（供历史链接），元数据与首页均已指向 1.0.2 |
 
+### 4.8 取景框多码选择专项验证（2026-12-31，本轮改动）
+
+需求：安卓端在取景框内同时采集到多个二维码、条码或混合多码时，可以在取景框内点击选择录入哪一个码，每一个码上动态显示 `QR_X.svg` 图标（示例：二维码与条形码上各叠加一个绿色圆形白色箭头图标，底部提示「扫描到多个码，请选择一个打开」）。
+
+**实现要点**
+
+- `BarcodeAnalyzer` 将 ML Kit 每个 `Barcode.boundingBox` 按相机旋转后的竖直画面尺寸归一化为 `NormalizedBox`（0..1），随 `FrameScan(codes, imageAspect)` 上报；`CameraPreview` 为 `Preview` 与 `ImageAnalysis` 统一设置 4:3 目标比例以匹配 `PreviewView` 的 `FILL_CENTER` 居中裁剪。
+- `MultiCode.kt`（纯 Kotlin）：`MultiCodeChooser` 维护候选集（单帧漏检保留 2 帧、全部离开 3 帧自动关闭、同内容去重）、`mapBoxToPreview` 换算预览坐标、`normalizeBoundingBox` 归一化与裁剪。
+- `MainViewModel.onCameraFrame`：采集激活且帧内出现 ≥2 个带识别框的不同码、且防重锁定的码不在画面中时，暂停自动发送并发布 `multiSelect` 状态；`selectMultiCode(code)` 录入被点选的码、关闭选择层、按当前模式回待机或继续连续采集，并用 `ScanDebounce.noteManual` 抑制该码在离开画面前重复录入（`isHoldingInView` 避免连续模式立刻再次弹窗）。取消采集 / 松开按键回待机 / 切页 / 退后台 / 断连时同步关闭选择层。
+- `ScanScreen.kt` 新增 `MultiCodeOverlay` 与 `SelectableCodeMarker`：取景框轻微压暗，每个码的识别框中心叠加由 `img/QR_X.svg` 矢量重绘的 `ic_qr_select.xml`（绿色圆 + 白色上箭头 + 白色外圈），图标带 0.84↔1.08 脉冲缩放与扩散光环动画（相邻图标相位错开）；状态胶囊变为「多码选择 · 点击绿色箭头录入」，底部提示「扫描到多个码，请选择一个打开」；`PreviewStatusChip` 与扫码键下方提示同步适配。
+
+**模拟器实测（Pixel_10，`-camera-back virtualscene`，用 `-virtualscene-poster code128=<含 QR + EAN-13 的海报>` 替换虚拟场景中的条码海报）**
+
+| 步骤 | 实测结果 |
+| --- | --- |
+| 待机 | 相机仅预览不解码，无选择图标；点击「扫码」键后进入单次采集（四角琥珀色） |
+| 单次采集 · 同帧出现 QR 二维码与 EAN-13 条形码 | 自动弹出多码选择：取景框压暗，二维码与条形码的识别框中心各出现一个绿色脉冲箭头图标（位置与画面中的码精确重合），状态胶囊「多码选择 · 点击绿色箭头录入」，底部提示「扫描到多个码，请选择一个打开」（`android-multi-select.png`）；控件 dump 中两个图标分别带描述「选择第 1 个条码：QR 二维码」/「选择第 2 个条码：EAN-13」 |
+| 点击二维码上的图标 | 录入 `https://qr.viclai.top/multi-a`（`QR 二维码`），结果卡片「已键入」，采集自动回到待机「采集已关闭 · 防误扫」，选择层关闭 |
+| 再次单次采集并点击条形码上的图标 | 电脑端收到 `6901234567892`（EAN-13）并成功键入；采集回到待机 |
+| 连续扫码已锁定模式（按住「扫码」键约 6.2 秒后松手） | 锁定状态下弹出多码选择，胶囊先显示「多码选择 · 点击绿色箭头录入」，按钮/胶囊仍为「连续扫码已锁定 · 单击解除」；点击二维码图标后录入 `https://qr.viclai.top/multi-a`，选择层关闭并保持「连续扫码已锁定」，随后 2 秒内（两码仍在画面中）未再次弹出选择、未重复录入；单击「扫码」键后解除锁定回到「采集已关闭 · 防误扫」 |
+| 自动化测试 | JUnit 35/35 通过（新增 `MultiCodeTest` 10 项） |
+
+说明：测试用海报仅替换模拟器虚拟场景中的条码海报以在摄像头画面里同时呈现 QR 与 EAN-13；测试后模拟器与临时文件已清理，未改动任何已发布的 1.0.2 产物。
+
 ---
 
 ## 5. 结论
@@ -261,4 +288,5 @@
   以及 PC 与 Android 的在线检查、下载、校验与安装全流程均工作正常。
 - 发布产物已生成于 `dist/`：`pc/LanScanBridge.exe`（自包含单文件，76,744,377 字节，版本 1.0.2）与 `android/LanScanBridge-1.0.2-debug.apk`（41,366,797 字节，versionCode 3 / versionName 1.0.2），并与 `qr.viclai.top` 上托管的版本元数据及 GitHub Release `v1.0.2` 一致。
 - 本轮（版本更新交互改版）在两端完成：发现新版本时更新按钮变为绿色边框「● 发现新版本」→ 点击弹出与程序主题一致的更新弹窗展示更新内容（蓝色「更新」/ 红色「取消」）→ 绿色进度条与百分比 → 下载完成自动运行安装包；PC 端与 Android 模拟器端均实测通过全链路（含 Android 未授权时跳转设置页、授权返回后自动安装分支），自动化测试保持 PC 42/42、Android 25/25 全部通过。
+- 本轮（Android 多码选择）完成：取景框内同帧出现多个二维码 / 条码 / 混合多码时暂停自动发送，在每个码上动态显示 `QR_X.svg` 绿色箭头图标，点击图标选择录入哪一个码；单次采集点选后回待机，连续 / 锁定模式点选后继续扫描且不重复弹窗，所有码离开后自动取消。模拟器真实相机链路实测通过（含 QR + EAN-13 混合双码、单次与锁定模式），Android 自动化测试增至 35/35 通过（PC 保持 42/42）。
 - 建议下一步：在真实手机 + 真实 Wi‑Fi 路由器环境下复测「自动发现」、连续扫码手感与 5 秒锁定触感，随后按需配置正式签名发布；发布新版本时按 README 第 5 节替换 `/www/wwwroot/qr.viclai.top/files/` 与 `api/version/*.json`。
