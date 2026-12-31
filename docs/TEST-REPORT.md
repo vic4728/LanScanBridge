@@ -1,6 +1,6 @@
 # 测试与验证报告
 
-日期：2026-12-31 ｜ 版本：1.0.2 ｜ 协议版本：1
+日期：2027-01-01 ｜ 版本：1.0.3 ｜ 协议版本：1
 
 ## 1. 测试环境
 
@@ -65,7 +65,8 @@
 | `dist/android/LanScanBridge-1.0.1-debug.apk` | `gradlew.bat assembleDebug`（`scripts\build-android.ps1`） | 成功，41,524,065 字节（debug 签名，含 ML Kit 离线模型）；versionCode 2 / versionName 1.0.1，SHA-256 `38bbaf0f01144120ba97d94acd15475577e4cd7991faacb5960fd390441be901` |
 | `dist/pc/LanScanBridge.exe`（1.0.2 发布版） | `scripts\build-pc.ps1` | 成功，76,744,377 字节单文件；文件版本 1.0.2.0，SHA-256 `3e672284bf2cda12a3f3264f548fc1e533d4edb4e81f41a1eda1ed92f9aafdf7`；xUnit 42/42 通过 |
 | `dist/android/LanScanBridge-1.0.2-debug.apk` | `scripts\build-android.ps1` | 成功，41,366,797 字节；`aapt dump badging` 确认 versionCode 3 / versionName 1.0.2；SHA-256 `b7233f792ce18effae7f856a8784678b9bfe3e3a447353313d3bbb5e9ad44aa7`；JUnit 25/25 通过 |
-| `dist/android/LanScanBridge-1.0.2-debug.apk`（多码冻结选择改版构建，尚未发布） | `gradlew.bat testDebugUnitTest assembleDebug` | 成功，42,129,900 字节；versionCode 3 / versionName 1.0.2（与已发布 1.0.2 同版本号，待下次「发布」升级版本号）；SHA-256 `a0df81abaa7e741a0f25f09d9e947c3fa28d387daa712264fa8ffb03a33e3841`；JUnit 40/40 通过（含单码确认窗口 `SingleCodeGate` 与 4:3 约 1280×960 分析分辨率优化） |
+| `dist/pc/LanScanBridge-1.0.3.exe`（1.0.3 发布版） | `scripts\build-pc.ps1` | 成功，76,744,371 字节单文件；文件版本 1.0.3.0，SHA-256 `41a1d10ac453387dd1c5b0e2806d64d8120741b4cd2ba036f9b6ab34c193ea2c`；xUnit 42/42 通过（与 1.0.2 功能一致，仅同步版本号） |
+| `dist/android/LanScanBridge-1.0.3-debug.apk`（1.0.3 发布版） | `scripts\build-android.ps1`（`gradlew.bat testDebugUnitTest assembleDebug`） | 成功，41,400,564 字节；`aapt dump badging` 确认 versionCode 4 / versionName 1.0.3；SHA-256 `444fa7b78d655049b02deef5129a7be723e11612617e0f2a31517ea5fa17cf79`；JUnit 40/40 通过（含多码冻结选择与单码确认窗口 `SingleCodeGate`） |
 
 ## 3. 电脑端实测（Python socket 模拟手机 + 真实 Windows 输入）
 
@@ -253,6 +254,16 @@
 | GitHub | 提交并推送 `main`；创建 Release `v1.0.2` 并上传 `LanScanBridge.exe` 与 `LanScanBridge-1.0.2-debug.apk`，与 `qr.viclai.top` 托管文件逐字节一致 |
 | 旧版本文件 | 服务器保留 1.0.1 旧包（供历史链接），元数据与首页均已指向 1.0.2 |
 
+**1.0.3 正式发布记录（2027-01-01）**
+
+| 项目 | 结果 |
+| --- | --- |
+| 版本号 | PC `AppInfo.Version = 1.0.3`、`<Version>1.0.3</Version>`、文件版本 1.0.3.0；Android `versionCode 4` / `versionName 1.0.3`；`scripts/build-android.ps1` 默认输出 `LanScanBridge-1.0.3-debug.apk` |
+| 变更内容 | Android 端多码冻结选择（连拍选优 → 截图冻结 → 冻结画面内点击 `QR_X` 绿色箭头图标选择录入，冻结后移动手机不影响选择）与触发优化（`SingleCodeGate` 单码确认窗口约 2 帧 / ≥120 ms、相机分析分辨率 4:3 约 1280×960、连拍窗口 450 ms）；PC 端功能与 1.0.2 一致，仅同步版本号 |
+| 服务端（`qr.viclai.top`） | `/files/pc/LanScanBridge-1.0.3.exe`（76,744,371 字节，SHA-256 `41a1d10a…`）与 `/files/android/LanScanBridge-1.0.3-debug.apk`（41,400,564 字节，SHA-256 `444fa7b7…`）已上传，服务器端 `sha256sum` 与本地发布包一致；`/api/version/{pc,android}.json` 已更新为 1.0.3 / versionCode 4，`size`、`sha256`、`url`、`notes`、`publishedAt`（`2026-12-31T17:34:44Z`）齐全；首页 `/` 版本徽标、更新说明、下载链接、大小与 SHA-256 同步更新；`curl` 校验元数据、`HEAD` 文件均返回 200 且 `Content-Length` 正确 |
+| GitHub | 提交并推送 `main`；创建 Release `v1.0.3` 并上传 `LanScanBridge.exe` 与 `LanScanBridge-1.0.3-debug.apk`，与 `qr.viclai.top` 托管文件逐字节一致 |
+| 旧版本文件 | 服务器保留 1.0.1 / 1.0.2 旧包（供历史链接），元数据与首页均已指向 1.0.3 |
+
 ### 4.8 取景框多码冻结选择专项验证（2026-12-31 初版，2027-01-01 冻结画面改版与触发优化）
 
 需求：安卓端在取景框内同时采集到多个二维码、条码或混合多码时，可以**截图固定识别率最高的画面**，然后在**固定画面内**点击选择录入哪一个码，每一个码上动态显示 `QR_X.svg` 图标（示例：二维码与条形码上各叠加一个绿色圆形白色箭头图标，底部提示「扫描到多个码，请选择一个打开」）；选择图标出现后移动手机不得影响选择操作；多码冻结应一次点击即可触发，而不是反复点击「扫码」键。
@@ -290,7 +301,8 @@
   自动发现协议（PC 侧）、手动连接、首次配对、令牌免密重连、真实相机扫码识别、扫码键（待机防误扫 / 单击单次 /
   按住连续 / 按住满 5 秒锁定 / 单击解除）、条码键入与自动回车、手动补录、SQLite 持久化、历史与设置界面，
   以及 PC 与 Android 的在线检查、下载、校验与安装全流程均工作正常。
-- 发布产物已生成于 `dist/`：`pc/LanScanBridge.exe`（自包含单文件，76,744,377 字节，版本 1.0.2）与 `android/LanScanBridge-1.0.2-debug.apk`（41,366,797 字节，versionCode 3 / versionName 1.0.2），并与 `qr.viclai.top` 上托管的版本元数据及 GitHub Release `v1.0.2` 一致。
+- 发布产物已生成于 `dist/`：`pc/LanScanBridge-1.0.3.exe`（自包含单文件，76,744,371 字节，版本 1.0.3）与 `android/LanScanBridge-1.0.3-debug.apk`（41,400,564 字节，versionCode 4 / versionName 1.0.3），并与 `qr.viclai.top` 上托管的版本元数据及 GitHub Release `v1.0.3` 一致。
 - 本轮（版本更新交互改版）在两端完成：发现新版本时更新按钮变为绿色边框「● 发现新版本」→ 点击弹出与程序主题一致的更新弹窗展示更新内容（蓝色「更新」/ 红色「取消」）→ 绿色进度条与百分比 → 下载完成自动运行安装包；PC 端与 Android 模拟器端均实测通过全链路（含 Android 未授权时跳转设置页、授权返回后自动安装分支），自动化测试保持 PC 42/42、Android 25/25 全部通过。
 - 本轮（Android 多码冻结选择）完成：同帧出现多个二维码 / 条码 / 混合多码时，在最多 3 帧 / 450 ms 内按「不同码数量优先、识别框总面积其次」挑出最佳帧，**截图冻结显示在取景框内**并暂停实时识别；冻结画面上每个码显示 `QR_X.svg` 绿色动态箭头图标，点击选择录入；冻结后手机移动不会导致图标偏移、消失或选择层关闭；单次采集点选后回待机，连续 / 锁定模式点选后继续扫描且不重复弹窗，再次单击「扫码」键可取消。随后针对「需要点很多次才能实现固定画面」完成触发优化：单码帧经 `SingleCodeGate` 约 2 帧 / ≥120 ms 确认后才上报，期间出现多码帧立即转入冻结选择（不再被抢先的单码帧抢录入 / 锁定）；相机分析分辨率由 VGA 提升至 4:3 约 1280×960，提高同帧多码识别率。模拟器真实相机链路实测通过（含 QR + EAN-13 混合双码一次点击冻结、冻结期间场景变化验证、取消与重触发、锁定模式、单码画面正常单扫），Android 自动化测试增至 40/40 通过（PC 保持 42/42）。
+- 1.0.3 发布：将 Android 端多码冻结选择与触发优化作为正式版本发布（版本 1.0.3 / versionCode 4），PC 端同步版本号至 1.0.3（功能与 1.0.2 一致）；两端产物已上传 `qr.viclai.top` 与 GitHub Release `v1.0.3`，线上元数据、文件大小与 SHA-256 校验一致，自动化测试 PC 42/42、Android 40/40 通过。
 - 建议下一步：在真实手机 + 真实 Wi‑Fi 路由器环境下复测「自动发现」、连续扫码手感与 5 秒锁定触感，随后按需配置正式签名发布；发布新版本时按 README 第 5 节替换 `/www/wwwroot/qr.viclai.top/files/` 与 `api/version/*.json`。
