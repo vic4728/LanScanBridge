@@ -72,8 +72,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private string _trustedSummaryText = "尚无已配对手机";
     private string _networkSummaryText = "正在检测局域网地址…";
 
-    private bool _isUpdating;
+    private bool _isCheckingUpdate;
+    private bool _isDownloadingUpdate;
     private bool _isExitingForUpdate;
+    private UpdateInfo? _availableUpdate;
     private string _updateButtonText = "检查更新";
 
     public MainViewModel(
@@ -96,7 +98,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         ClearHistoryCommand = new RelayCommand(_ => ClearHistory());
         HideToTrayCommand = new RelayCommand(_ => _hideDashboard());
         ExitCommand = new RelayCommand(_ => _exitApplication());
-        CheckUpdateCommand = new RelayCommand(_ => _ = CheckForUpdatesAsync(), _ => !IsUpdating);
+        CheckUpdateCommand = new RelayCommand(_ => OnUpdateButtonClicked(), _ => !IsUpdating);
 
         var settings = _repository.LoadSettings();
         _autoEnter = settings.AutoEnter;
@@ -136,6 +138,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
         };
         _timer.Tick += (_, _) => OnTimerTick();
         _timer.Start();
+
+        // Background version check shortly after startup so the dashboard button can turn green
+        // without waiting for the user to click "check for updates".
+        _ = AutoCheckForUpdatesAsync();
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -825,72 +831,138 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     // ------------------------------------------------------------------ update
 
+    /// <summary>Raised when the user asks to see details of an available update.</summary>
+    public event Action<UpdateInfo>? UpdateAvailableDialogRequested;
+
+    /// <summary>Raised for informational update notices (already up to date / check failed).</summary>
+    public event Action<string, string, bool>? UpdateNoticeRequested;
+
     public string AppVersionText => "v" + AppInfo.Version;
 
+    /// <summary>Caption shown inside the update button (the green dot is rendered separately).</summary>
     public string UpdateButtonText
     {
         get => _updateButtonText;
-        private set => Set(ref _updateButtonText, value);
-    }
-
-    public bool IsUpdating
-    {
-        get => _isUpdating;
         private set
         {
-            if (Set(ref _isUpdating, value))
+            if (Set(ref _updateButtonText, value))
             {
-                CommandManager.InvalidateRequerySuggested();
+                OnPropertyChanged(nameof(UpdateButtonShowsBadge));
             }
         }
     }
 
+    /// <summary>True when a newer release has been found; the update button turns green.</summary>
+    public bool IsUpdateAvailable => _availableUpdate is not null;
+
+    /// <summary>The green "●" only accompanies the "发现新版本" caption, not checking/downloading text.</summary>
+    public bool UpdateButtonShowsBadge => _availableUpdate is not null && !_isCheckingUpdate && !_isDownloadingUpdate;
+
+    public bool IsUpdating => _isCheckingUpdate || _isDownloadingUpdate;
+
     public ICommand CheckUpdateCommand { get; }
 
-    private async Task CheckForUpdatesAsync()
+    private async Task AutoCheckForUpdatesAsync()
     {
-        if (_isUpdating || _isExitingForUpdate)
+        try
+        {
+            await Task.Delay(1500).ConfigureAwait(false);
+        }
+        catch (Exception)
         {
             return;
         }
 
-        IsUpdating = true;
+        PostToUi(() => _ = CheckForUpdatesAsync(silent: true));
+    }
+
+    private void OnUpdateButtonClicked()
+    {
+        if (IsUpdating || _isExitingForUpdate)
+        {
+            return;
+        }
+
+        var available = _availableUpdate;
+        if (available is not null)
+        {
+            UpdateAvailableDialogRequested?.Invoke(available);
+            return;
+        }
+
+        _ = CheckForUpdatesAsync(silent: false);
+    }
+
+    private async Task CheckForUpdatesAsync(bool silent)
+    {
+        if (_isCheckingUpdate || _isDownloadingUpdate || _isExitingForUpdate)
+        {
+            return;
+        }
+
+        _isCheckingUpdate = true;
         UpdateButtonText = "正在检查…";
+        RaiseUpdateState();
         try
         {
             var info = await _updateClient.CheckAsync("pc", AppInfo.Version);
+            _isCheckingUpdate = false;
+
             if (info is null)
             {
+                _availableUpdate = null;
                 UpdateButtonText = "检查更新";
-                IsUpdating = false;
-                MessageBox.Show(
-                    $"当前已是最新版本（v{AppInfo.Version}）。",
-                    "检查更新",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
+                RaiseUpdateState();
+                if (!silent)
+                {
+                    UpdateNoticeRequested?.Invoke(
+                        "已是最新版本",
+                        $"当前已是最新版本（v{AppInfo.Version}）。",
+                        false);
+                }
                 return;
             }
 
-            var sizeText = info.Size > 0 ? $"{info.Size / 1024d / 1024d:F1} MB" : "大小未知";
-            var notes = string.IsNullOrWhiteSpace(info.Notes) ? "（无更新说明）" : info.Notes.Trim();
-            var answer = MessageBox.Show(
-                $"发现新版本 v{info.Version}（当前 v{AppInfo.Version}）\n升级包大小：{sizeText}\n\n更新内容：\n{notes}\n\n是否立即下载并升级？下载完成后程序会自动替换当前版本并重新启动。",
-                "发现新版本",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Information);
-            if (answer != MessageBoxResult.Yes)
+            _availableUpdate = info;
+            UpdateButtonText = "发现新版本";
+            RaiseUpdateState();
+        }
+        catch (Exception ex)
+        {
+            _isCheckingUpdate = false;
+            UpdateButtonText = _availableUpdate is null ? "检查更新" : "发现新版本";
+            RaiseUpdateState();
+            if (!silent)
             {
-                UpdateButtonText = "检查更新";
-                return;
+                UpdateNoticeRequested?.Invoke("检查更新失败", "检查更新失败：\n" + ex.Message, true);
             }
+        }
+    }
 
-            UpdateButtonText = "准备下载…";
+    /// <summary>
+    /// Downloads the update package, verifies its SHA-256 and automatically launches the downloaded
+    /// installer. The caller closes its dialog afterwards and invokes <see cref="ExitForUpdate"/>.
+    /// </summary>
+    public async Task DownloadAndApplyUpdateAsync(UpdateInfo info, IProgress<double>? progress)
+    {
+        if (_isDownloadingUpdate)
+        {
+            throw new InvalidOperationException("已有更新正在下载。");
+        }
+
+        _isDownloadingUpdate = true;
+        UpdateButtonText = "下载中 0%";
+        RaiseUpdateState();
+        try
+        {
             Directory.CreateDirectory(UpdateInstaller.DownloadDirectory);
             var destination = UpdateInstaller.DownloadPathFor(info);
             var lastPercent = -1;
-            var progress = new Progress<double>(value =>
+            var reporter = new Progress<double>(value =>
             {
-                var percent = (int)Math.Round(Math.Clamp(value, 0d, 1d) * 100d);
+                var clamped = Math.Clamp(value, 0d, 1d);
+                progress?.Report(clamped);
+                var percent = (int)Math.Round(clamped * 100d);
                 if (percent != lastPercent)
                 {
                     lastPercent = percent;
@@ -898,28 +970,48 @@ public sealed class MainViewModel : INotifyPropertyChanged
                 }
             });
 
-            await _updateClient.DownloadAsync(info, destination, progress);
-            UpdateButtonText = "正在安装…";
+            await _updateClient.DownloadAsync(info, destination, reporter);
+            progress?.Report(1d);
+            _isDownloadingUpdate = false;
+            UpdateButtonText = "正在运行安装程序…";
+            RaiseUpdateState();
+
+            // Start the freshly downloaded installer; it waits for this process to exit, replaces
+            // the installed executable and restarts the dashboard.
             UpdateInstaller.Launch(destination);
             _isExitingForUpdate = true;
-            _exitApplication();
-        }
-        catch (Exception ex)
-        {
-            UpdateButtonText = "检查更新";
-            MessageBox.Show(
-                "检查更新或下载升级包失败：\n" + ex.Message,
-                "LanScan Bridge 更新",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
         }
         finally
         {
+            if (_isDownloadingUpdate)
+            {
+                _isDownloadingUpdate = false;
+            }
+
             if (!_isExitingForUpdate)
             {
-                IsUpdating = false;
+                UpdateButtonText = _availableUpdate is null ? "检查更新" : "发现新版本";
             }
+
+            RaiseUpdateState();
         }
+    }
+
+    public void ExitForUpdate()
+    {
+        if (_isExitingForUpdate)
+        {
+            _exitApplication();
+        }
+    }
+
+    private void RaiseUpdateState()
+    {
+        OnPropertyChanged(nameof(UpdateButtonText));
+        OnPropertyChanged(nameof(IsUpdateAvailable));
+        OnPropertyChanged(nameof(UpdateButtonShowsBadge));
+        OnPropertyChanged(nameof(IsUpdating));
+        CommandManager.InvalidateRequerySuggested();
     }
 
     // ------------------------------------------------------------------ helpers

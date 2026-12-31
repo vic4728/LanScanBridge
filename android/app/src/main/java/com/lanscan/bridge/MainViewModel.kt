@@ -107,6 +107,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val events: SharedFlow<UiEvent> = _events.asSharedFlow()
 
     private var autoConnectPaused = false
+    private var awaitingInstallPermission = false
     private var wasConnected = false
 
     init {
@@ -509,7 +510,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     }
                     emitEvent(
-                        if (manual) "发现新版本 v${info.version}，点击「下载并安装」进行升级。"
+                        if (manual) "发现新版本 v${info.version}，点击「● 发现新版本」查看更新内容并升级。"
                         else "发现新版本 v${info.version}，可在「设置 → 版本更新」中升级。"
                     )
                 }
@@ -577,6 +578,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Called from Activity.onResume: once the install permission is granted we install automatically. */
+    fun onAppResumed() {
+        if (!awaitingInstallPermission) return
+        val app = getApplication<Application>()
+        if (app.packageManager.canRequestPackageInstalls() && _updateState.value.downloadedApkPath != null) {
+            awaitingInstallPermission = false
+            installDownloadedUpdate()
+        }
+    }
+
     /** Hands the verified APK to Android's package installer (asks for install permission first). */
     fun installDownloadedUpdate() {
         val path = _updateState.value.downloadedApkPath ?: return
@@ -594,13 +605,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         val app = getApplication<Application>()
         if (!app.packageManager.canRequestPackageInstalls()) {
+            awaitingInstallPermission = true
             _updateState.update {
                 it.copy(
-                    statusMessage = "请允许本应用安装未知应用，返回后再次点击「安装更新」。",
+                    statusMessage = "请允许本应用安装未知应用，开启后返回应用将自动安装。",
                     statusIsError = false,
                 )
             }
-            emitEvent("请在系统设置中允许「安装未知应用」，返回后再次点击「安装更新」。")
+            emitEvent("请在系统设置中开启「安装未知应用」，返回后会自动安装。")
             try {
                 val intent = Intent(
                     Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
@@ -608,11 +620,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 app.startActivity(intent)
             } catch (e: Exception) {
+                awaitingInstallPermission = false
                 emitEvent("无法打开安装权限设置：${describeError(e)}", isError = true)
             }
             return
         }
 
+        awaitingInstallPermission = false
         try {
             val uri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", apk)
             val intent = Intent(Intent.ACTION_VIEW)
@@ -620,7 +634,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             app.startActivity(intent)
             _updateState.update {
-                it.copy(statusMessage = "已打开系统安装程序，请按提示完成安装。", statusIsError = false)
+                it.copy(statusMessage = "已自动运行安装包，请按系统提示完成安装。", statusIsError = false)
             }
         } catch (e: Exception) {
             val message = "无法启动系统安装程序：${describeError(e)}"

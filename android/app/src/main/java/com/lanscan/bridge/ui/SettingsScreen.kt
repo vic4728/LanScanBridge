@@ -24,6 +24,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +50,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
     val keyboard = LocalSoftwareKeyboardController.current
 
     var nameInput by rememberSaveable { mutableStateOf(settings.deviceName) }
+    var showUpdateDialog by rememberSaveable { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -170,29 +172,20 @@ fun SettingsScreen(viewModel: MainViewModel) {
             SectionLabel(text = "版本更新")
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "当前版本 v${BuildConfig.VERSION_NAME}。从 qr.viclai.top 检测新版本，下载后校验 SHA-256 并调用系统安装程序升级。",
+                text = "当前版本 v${BuildConfig.VERSION_NAME}。自动检测 qr.viclai.top 的新版本，可查看更新内容并在线升级，下载校验 SHA-256 后自动运行安装包。",
                 color = TextSecondary,
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
             )
             val info = updateState.info
             if (info != null) {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     text = "发现新版本 v${info.version}（${formatUpdateSize(info.size)}）",
-                    color = AccentColor,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    color = UpdateGreenText,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Medium,
                 )
-                if (info.notes.isNotBlank()) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = info.notes.trim(),
-                        color = TextSecondary,
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp,
-                    )
-                }
             }
             val statusMessage = updateState.statusMessage
             if (!statusMessage.isNullOrBlank()) {
@@ -205,31 +198,48 @@ fun SettingsScreen(viewModel: MainViewModel) {
                 )
             }
             Spacer(Modifier.height(10.dp))
-            Button(
-                onClick = {
-                    when {
-                        updateState.downloadedApkPath != null -> viewModel.installDownloadedUpdate()
-                        updateState.info != null -> viewModel.downloadAndInstallUpdate()
-                        else -> viewModel.checkUpdate(manual = true)
-                    }
-                },
-                enabled = !updateState.checking && !updateState.downloading,
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AccentColor,
-                    contentColor = AccentInk,
-                    disabledContainerColor = CardHigh,
-                    disabledContentColor = TextSecondary,
-                ),
-            ) {
-                val label = when {
-                    updateState.downloading -> "下载中 ${updateState.progress}%"
-                    updateState.downloadedApkPath != null -> "安装更新"
-                    updateState.checking -> "检查中…"
-                    updateState.info != null -> "下载并安装"
-                    else -> "检查更新"
+            if (info != null && !updateState.downloading) {
+                Button(
+                    onClick = {
+                        if (updateState.downloadedApkPath != null) {
+                            viewModel.installDownloadedUpdate()
+                        } else {
+                            showUpdateDialog = true
+                        }
+                    },
+                    enabled = !updateState.checking,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.5.dp, UpdateGreen),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = UpdateGreenSurface,
+                        contentColor = UpdateGreenText,
+                        disabledContainerColor = CardHigh,
+                        disabledContentColor = TextSecondary,
+                    ),
+                ) {
+                    Text("●", color = UpdateGreen, fontSize = 12.sp)
+                    Spacer(Modifier.width(6.dp))
+                    Text("发现新版本", fontWeight = FontWeight.SemiBold)
                 }
-                Text(label, fontWeight = FontWeight.SemiBold)
+            } else {
+                Button(
+                    onClick = { viewModel.checkUpdate(manual = true) },
+                    enabled = !updateState.checking && !updateState.downloading,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AccentColor,
+                        contentColor = AccentInk,
+                        disabledContainerColor = CardHigh,
+                        disabledContentColor = TextSecondary,
+                    ),
+                ) {
+                    val label = when {
+                        updateState.downloading -> "下载中 ${updateState.progress}%"
+                        updateState.checking -> "检查中…"
+                        else -> "检查更新"
+                    }
+                    Text(label, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
 
@@ -265,9 +275,27 @@ fun SettingsScreen(viewModel: MainViewModel) {
         }
         Spacer(Modifier.height(16.dp))
     }
+
+    val available = updateState.info
+    LaunchedEffect(available) {
+        if (available == null) showUpdateDialog = false
+    }
+    LaunchedEffect(updateState.downloadedApkPath) {
+        // Download finished and the system installer is launched automatically by the ViewModel.
+        if (updateState.downloadedApkPath != null) showUpdateDialog = false
+    }
+    if (showUpdateDialog && available != null) {
+        UpdateAvailableDialog(
+            info = available,
+            currentVersion = BuildConfig.VERSION_NAME,
+            state = updateState,
+            onUpdate = { viewModel.downloadAndInstallUpdate() },
+            onDismiss = { showUpdateDialog = false },
+        )
+    }
 }
 
-private fun formatUpdateSize(bytes: Long): String {
+internal fun formatUpdateSize(bytes: Long): String {
     if (bytes <= 0L) return "大小未知"
     val mb = bytes / 1024.0 / 1024.0
     return if (mb >= 1.0) String.format(java.util.Locale.US, "%.1f MB", mb) else "${bytes / 1024} KB"

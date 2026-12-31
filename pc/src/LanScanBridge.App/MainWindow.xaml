@@ -109,8 +109,26 @@
                             <TextBlock Text="{Binding HeaderStatusText}" Foreground="{Binding StatusPillForeground}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" />
                         </StackPanel>
                     </Border>
-                    <Button Content="{Binding UpdateButtonText}" Style="{StaticResource SecondaryButton}" Command="{Binding CheckUpdateCommand}" Margin="12,0,0,0" MinWidth="92"
-                            ToolTip="从 qr.viclai.top 检测新版本并在线升级" />
+                    <Button Command="{Binding CheckUpdateCommand}" Margin="12,0,0,0" MinWidth="104"
+                            ToolTip="从 qr.viclai.top 检测新版本；发现新版本时显示为「● 发现新版本」">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsUpdateAvailable}" Value="True">
+                                        <Setter Property="BorderBrush" Value="#34D399" />
+                                        <Setter Property="BorderThickness" Value="1.5" />
+                                        <Setter Property="Background" Value="#10291F" />
+                                        <Setter Property="Foreground" Value="#6EE7B7" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="●" Foreground="#34D399" FontSize="11" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,6,0"
+                                       Visibility="{Binding UpdateButtonShowsBadge, Converter={StaticResource BoolToVis}}" />
+                            <TextBlock Text="{Binding UpdateButtonText}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
                     <Button Content="隐藏到托盘" Style="{StaticResource SecondaryButton}" Command="{Binding HideToTrayCommand}" Margin="8,0,0,0" />
                     <Button Content="退出" Style="{StaticResource DangerGhostButton}" Command="{Binding ExitCommand}" Height="34" Margin="6,0,0,0" />
                 </StackPanel>

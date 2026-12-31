@@ -1,0 +1,74 @@
+<Window x:Class="LanScanBridge.App.UpdateDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="LanScan Bridge 更新"
+        Width="516"
+        SizeToContent="Height"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        FontFamily="Microsoft YaHei UI, Segoe UI"
+        Foreground="#F1F5F9"
+        TextOptions.TextFormattingMode="Display"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
+    <Border Margin="18"
+            Background="#111C30"
+            BorderBrush="#263A57"
+            BorderThickness="1"
+            CornerRadius="16"
+            Padding="24,22,24,20">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="30" ShadowDepth="6" Color="#000000" Opacity="0.55" />
+        </Border.Effect>
+        <StackPanel>
+            <!-- Header -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border x:Name="IconBadge" Width="38" Height="38" CornerRadius="12" Background="#0F2E26" VerticalAlignment="Top">
+                    <TextBlock x:Name="IconGlyph" Text="↑" FontSize="18" FontWeight="Bold" Foreground="#34D399"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                    <TextBlock x:Name="TitleText" FontSize="18" FontWeight="Bold" Foreground="#F8FAFC" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="SubtitleText" FontSize="12" Foreground="#94A3B8" Margin="0,3,0,0" TextWrapping="Wrap" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Update notes -->
+            <Border x:Name="NotesPanel" Background="#0E1729" BorderBrush="#1B2B44" BorderThickness="1"
+                    CornerRadius="10" Padding="14,11" Margin="0,16,0,0">
+                <ScrollViewer MaxHeight="230" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <TextBlock x:Name="NotesText" TextWrapping="Wrap" FontSize="12.5" Foreground="#CBD5E1" LineHeight="20" />
+                </ScrollViewer>
+            </Border>
+
+            <!-- Download progress -->
+            <StackPanel x:Name="DownloadPanel" Visibility="Collapsed" Margin="0,18,0,0">
+                <Grid>
+                    <TextBlock x:Name="DownloadTitle" Text="正在下载升级包…" FontSize="13" Foreground="#E2E8F0" VerticalAlignment="Center" />
+                    <TextBlock x:Name="PercentText" Text="0%" HorizontalAlignment="Right" FontSize="17" FontWeight="Bold" Foreground="#34D399" VerticalAlignment="Center" />
+                </Grid>
+                <ProgressBar x:Name="DownloadProgress" Minimum="0" Maximum="100" Value="0" Margin="0,10,0,0"
+                             Style="{StaticResource UpdateProgressStyle}" />
+                <TextBlock x:Name="DownloadHint" Text="下载完成后将自动校验 SHA-256 并运行安装程序，请勿关闭窗口。"
+                           FontSize="11.5" Foreground="#64748B" Margin="0,10,0,0" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <!-- Plain notice (already latest / failed) -->
+            <TextBlock x:Name="NoticeText" Visibility="Collapsed" TextWrapping="Wrap" FontSize="13"
+                       Foreground="#CBD5E1" LineHeight="21" Margin="0,16,0,0" />
+
+            <StackPanel x:Name="ButtonRow" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+                <Button x:Name="CancelButton" Content="取消" Style="{StaticResource RedButton}" Click="OnCancelClick" />
+                <Button x:Name="ConfirmButton" Content="更新" Style="{StaticResource BlueButton}" Margin="10,0,0,0" Click="OnConfirmClick" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

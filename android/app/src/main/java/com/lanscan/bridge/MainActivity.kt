@@ -28,4 +28,10 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onResume() {
+        super.onResume()
+        // Returning from the "install unknown apps" settings page: launch the installer automatically.
+        viewModel.onAppResumed()
+    }
 }

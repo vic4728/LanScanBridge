@@ -21,7 +21,7 @@
 
 - **手机端**：CameraX + ML Kit 离线识别常见一维码与二维码；取景框下方设**扫码键**避免误扫——默认待机，单击扫一个，按住连续扫，按住满 5 秒自动锁定为连续扫码，锁定后单击即解除。
 - **电脑端**：默认**后台运行**、托盘常驻；收到条码后通过 Win32 `SendInput` 键入前台窗口并回车；控制面板实时显示配对码、统计、扫描记录与已配对手机。
-- **版本检测与在线升级**：两端均可在界面内检测新版本（PC 控制面板顶栏「检查更新」、Android 设置页「版本更新」），从 `https://qr.viclai.top` 下载升级包、校验 SHA-256 后完成替换升级或调起系统安装程序。
+- **版本检测与在线升级**：两端均可在界面内检测新版本（PC 控制面板顶栏「检查更新」、Android 设置页「版本更新」，启动后后台自动检查一次）。发现新版本时按钮变为**绿色边框「● 发现新版本」**；点击后弹出与程序主题一致的窗口展示更新内容，含**蓝色「更新」与红色「取消」**按钮；点击更新后显示**绿色进度条与百分比**，下载完成并校验 SHA-256 后**自动运行安装包**完成升级。
 - **本地持久化**：两端均使用 SQLite——电脑保存设置、已配对设备与扫描历史，手机保存扫描历史与配对凭据。
 
 <p align="center">
@@ -152,7 +152,7 @@
     <td align="center" width="33%">
       <img src="docs/screenshots/android-update.png" width="230" alt="版本更新卡片">
       <br><b>版本更新</b>
-      <br><sub>自动 / 手动检测 qr.viclai.top，一键下载校验并唤起系统安装程序</sub>
+      <br><sub>后台自动检查 qr.viclai.top；发现新版本时按钮变为绿色边框「● 发现新版本」</sub>
     </td>
     <td align="center" width="34%">
       <img src="docs/screenshots/android-about.png" width="300" alt="关于页矢量 logo">
@@ -181,27 +181,62 @@
 
 ### 5. 版本检测与在线升级
 
-两端都内置版本检测与在线升级，升级文件统一托管在 **`https://qr.viclai.top`**（HTTPS，Let's Encrypt 证书，certbot 自动续期）：
+两端都内置版本检测与在线升级，升级文件统一托管在 **`https://qr.viclai.top`**（HTTPS，Let's Encrypt 证书，certbot 自动续期）。发现新版本时按钮统一变为**绿色边框「● 发现新版本」**（「●」为绿色）；点击后弹出与程序主题一致的更新窗口展示更新内容，提供蓝色「更新」与红色「取消」按钮；点击「更新」后显示绿色进度条与百分比，下载完成并校验 SHA-256 后**自动运行安装包**。
 
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/screenshots/pc-dashboard.png" width="420" alt="PC 控制面板顶栏">
-      <br><b>PC：顶栏版本徽标与「检查更新」</b>
-      <br><sub>下载 → SHA-256 校验 → 以 <code>--apply-update</code> 自替换 → 自动重启新版本</sub>
+      <img src="docs/screenshots/pc-dashboard.png" width="420" alt="PC 控制面板顶栏绿色更新按钮">
+      <br><b>PC：顶栏「● 发现新版本」</b>
+      <br><sub>绿色边框 + 绿色 ●；启动后约 1.5 秒后台自动检查，点击即打开更新弹窗</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/screenshots/android-update.png" width="185" alt="Android 版本更新卡片">
+      <img src="docs/screenshots/android-update.png" width="300" alt="Android 版本更新卡片">
       <br><b>Android：设置页「版本更新」卡片</b>
-      <br><sub>启动后静默检查 + 手动检查 → 下载并显示进度 → 校验 SHA-256 → 调起系统安装程序</sub>
+      <br><sub>同样显示「发现新版本 vX（大小）」与绿色边框「● 发现新版本」按钮</sub>
+    </td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/pc-update-dialog.png" width="240" alt="PC 更新弹窗">
+      <br><b>PC 更新弹窗</b>
+      <br><sub>无边框深色主题卡：发现新版本、当前版本与包大小、更新内容、红色「取消」与蓝色「更新」</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/pc-update-progress.png" width="240" alt="PC 下载进度">
+      <br><b>PC 下载进度</b>
+      <br><sub>点击「更新」后切换为绿色进度条与百分比；完成后自动校验 SHA-256 并运行安装程序</sub>
+    </td>
+    <td align="center" width="34%">
+      <img src="docs/screenshots/android-update-dialog.png" width="150" alt="Android 更新弹窗">
+      <br><b>Android 更新弹窗</b>
+      <br><sub>主题一致的弹窗：标题「发现新版本 vX」、更新内容滚动框、红色「取消」与蓝色「更新」</sub>
+    </td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/android-update-progress.png" width="170" alt="Android 下载进度">
+      <br><b>Android 下载进度</b>
+      <br><sub>绿色进度条 + 百分比，下载同时校验 SHA-256</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/android-update-installer.png" width="170" alt="自动运行系统安装器">
+      <br><b>下载完成 → 自动运行安装包</b>
+      <br><sub>无需再次点击，直接经 FileProvider 拉起系统安装器（Update this app?）</sub>
     </td>
   </tr>
 </table>
 
 | 平台 | 入口 | 流程与要点 |
 | --- | --- | --- |
-| PC | 控制面板顶栏版本徽标（如 `v1.0.1`）旁的「**检查更新**」 | `GET /api/version/pc` 按语义版本比较；有更新时提示版本号、包大小与更新说明；确认后下载到 `%LOCALAPPDATA%\LanScanBridge\updates\LanScanBridge-<版本>.exe` 并边下边算 SHA-256，不匹配即删除报错；校验通过后以 `--apply-update <旧进程 PID> <目标路径>` 启动新文件，新进程等待旧进程退出（最长 30 秒）后覆盖安装路径并 `--show` 重启；窗口/按钮显示下载进度「下载中 N%」 |
-| Android | 设置页「**版本更新**」卡片；应用启动约 1.5 秒后静默自动检查一次 | `GET /api/version/android` 优先比较 `versionCode`，否则比较语义版本；启动检查发现新版本弹出提示，手动点「检查更新」可随时复查；确认后「下载并安装」→ 显示百分比进度 → 下载至应用私有目录 `files/updates/LanScanBridge-<版本>.apk`（先写 `.part`）→ 校验 SHA-256 → 通过后 `FileProvider` 授权调起系统安装程序；未授予「安装未知应用」权限时自动跳转对应系统设置页并提示返回后再次点击「安装更新」 |
+| PC | 控制面板顶栏「检查更新」；发现新版本时变为绿色边框「**● 发现新版本**」 | 启动约 1.5 秒后台静默 `GET /api/version/pc`（失败不打扰）；点击按钮：有可用更新直接打开更新弹窗，否则手动复查并主题提示「已是最新版本」/失败原因。弹窗（`UpdateDialog.xaml`，无边框深色主题卡，可拖动）展示版本号、当前版本与升级包大小、更新内容；点击蓝色「更新」→ 弹窗切换为绿色进度条与百分比（`UpdateButtonText` 同步为「下载中 N%」），下载到 `%LOCALAPPDATA%\LanScanBridge\updates\LanScanBridge-<版本>.exe` 并边下边算 SHA-256，不匹配即删除报错；校验通过后显示「下载完成，正在自动运行安装程序…」→ 弹窗关闭、旧进程退出并自动运行新版本（`--apply-update <旧进程 PID> <目标路径>`，等待旧进程退出后覆盖安装路径并 `--show` 重启）；红色「取消」或 Esc 关闭弹窗，不下载 |
+| Android | 设置页「**版本更新**」卡片；应用启动约 1.5 秒后台静默检查 | 发现新版本后卡片显示「发现新版本 vX（大小）」与绿色边框「**● 发现新版本**」按钮；点击弹出主题一致的 `AlertDialog`（`UpdateDialog.kt`）：标题「发现新版本 vX」、当前版本与包大小、更新内容滚动框、红色「取消」与蓝色「更新」；点击「更新」→ 弹窗切换为绿色进度条 + 百分比（「正在下载 vX」），下载至应用私有目录 `files/updates/LanScanBridge-<版本>.apk`（先写 `.part`）并校验 SHA-256 → 下载完成**自动**经 `FileProvider` 拉起系统安装器（无需再次点击）；若未授予「安装未知应用」权限，自动跳转系统「Install unknown apps」设置页，授权后返回应用（`onResume`）即自动拉起安装器；校验失败删除文件并在弹窗内提示错误，下载中不可关闭弹窗 |
 
 **服务端（`qr.viclai.top`，Nginx + Let's Encrypt）**
 
@@ -246,7 +281,7 @@
 | 扫码处理 | 串行化写入 SQLite；同一设备同一内容在防重窗口（默认 400 ms，可调 0–5000 ms）内且此前已成功键入则拦截为 `duplicate`；暂停接收期间记录为 `paused` 且不抑制恢复后的扫描；注入失败不抑制重试 |
 | 键盘楔入 | Win32 `SendInput` 的 `KEYEVENTF_UNICODE` 逐 UTF‑16 单元键入，回车发送 `VK_RETURN`；字符间隔 0–100 ms 可调；`ForegroundWindowTracker` 每 150 ms 记录最后的外部前台窗口，焦点停留在本程序或系统 Shell 时自动切回再输入（可关闭） |
 | 控制面板 | 顶栏版本徽标 + 「检查更新」、连接状态胶囊、大号配对码 + 有效期进度条 + 刷新 / 复制、USB 扫码枪模拟设置、今日统计、最近 200 条扫描记录、已配对手机管理（移除即吊销令牌并断开）、网络摘要、开机自启开关、隐藏到托盘 / 退出 |
-| 版本更新 | 控制面板「检查更新」请求 `qr.viclai.top/api/version/pc`；确认后下载到 `%LOCALAPPDATA%\LanScanBridge\updates\` 并校验 SHA-256；通过后以 `--apply-update` 启动新文件等待旧进程退出再覆盖原路径并重启（`Updates.cs` / `UpdateInstaller.cs`） |
+| 版本更新 | 启动约 1.5 秒后台静默检查 + 顶栏「检查更新」手动复查（`qr.viclai.top/api/version/pc`）；发现新版本顶栏按钮变绿色边框「● 发现新版本」→ 点击弹出主题一致的 `UpdateDialog`（更新内容、蓝「更新」/ 红「取消」）→ 绿色进度条与百分比 → 下载到 `%LOCALAPPDATA%\LanScanBridge\updates\` 并校验 SHA-256 → 下载完成自动运行新版本（`--apply-update` 自替换并重启）。`MainViewModel.cs` / `UpdateDialog.xaml` / `Updates.cs` / `UpdateInstaller.cs` |
 | 托盘菜单 | 打开控制面板、复制当前配对码、暂停 / 恢复注入、退出；配对请求、手机连接与后台运行均有气泡提示；空闲 / 已连接（青点）/ 暂停注入（琥珀点）三态图标 |
 | 品牌与存储 | EXE 图标与 7 档帧 `app.ico`；400×400 窗口 / 任务栏图标；顶栏以 XAML 矢量重绘 `icon.svg`；SQLite 数据库 `%LOCALAPPDATA%\LanScanBridge\bridge.db`（WAL） |
 
@@ -259,7 +294,7 @@
 | 防重复 | `ScanDebounce` 帧级判定：持续在画面中的条码只发一次；移开超过设定间隔（0.5 / 1 / 2 s）后才允许再次扫描；同帧多码只取一个 |
 | 连接与发现 | `DiscoveryManager` 1.5 s 探测 / 6 s TTL；`BridgeClient` 负责配对、令牌认证、15 s 心跳（8 s pong 超时）、指数退避重连（1 / 2 / 3 / 5 s）、已配对电脑自动重连；支持手动 IP / 端口 |
 | 页面 | 扫码、连接、记录、设置四个标签页；记录页展示最近 300 条（Room）；设置页含设备名、提示音、振动、防重间隔、自动连接、版本更新与关于 |
-| 版本更新 | 启动后约 1.5 秒静默检查 + 设置页手动检查（`GET /api/version/android`，`versionCode` 优先）；下载至 `files/updates/` 并带进度回调，校验 SHA-256 后经 `FileProvider` 调起系统安装程序；未授权时跳转「安装未知应用」设置页（`UpdateChecker.kt`） |
+| 版本更新 | 启动后约 1.5 秒静默检查 + 设置页手动检查（`GET /api/version/android`，`versionCode` 优先）；发现新版本卡片显示「发现新版本 vX（大小）」与绿色边框「● 发现新版本」按钮 → 点击弹出主题一致的 `UpdateDialog`（更新内容、蓝「更新」/ 红「取消」）→ 绿色进度条与百分比 → 下载至 `files/updates/` 并校验 SHA-256 → 下载完成自动经 `FileProvider` 拉起系统安装器；未授权时跳转「安装未知应用」设置页，授权返回（`onResume`）后自动拉起安装器（`UpdateChecker.kt` / `ui/UpdateDialog.kt`） |
 | 反馈 | `ToneGenerator` 蜂鸣 + 振动；识别成功短促提示，异常为警告音 |
 | 品牌与存储 | 自适应启动图标（108 dp 画布 / 72 dp 内容区 + 渐变背景 + 单色主题图层）、圆形备用图标；设置页「关于」使用 `icon.svg` 转换的矢量 logo；Room 数据库 `lanscan.db`（`scan_records`、`known_hosts`）与 `SharedPreferences("lanscan_settings")` |
 
@@ -308,7 +343,7 @@ sequenceDiagram
 2. 首次配对输入电脑面板上的 6 位配对码，之后凭令牌免密连接。
 3. 回到扫码页，**单击**「扫码」键扫单个条码，或**按住**连续扫描；需要长时间连续扫码时按住满 5 秒自动锁定，再单击一次即可解除锁定。
 4. 条码经 TCP 发送到电脑，电脑去重并写入 SQLite，再键入当前焦点窗口并回车；手机收到回执并展示状态。
-5. 需要升级时：PC 控制面板点击「检查更新」，手机进入「设置 → 版本更新」点击「检查更新」，按提示下载并安装即可（两端均向 `qr.viclai.top` 查询版本）。
+5. 需要升级时：两端都会在启动后自动检测并在有新版本时把更新按钮变为绿色「● 发现新版本」——PC 点击控制面板顶栏的绿色按钮，手机进入「设置 → 版本更新」点击绿色按钮；在主题弹窗中查看更新内容后点击蓝色「更新」，绿色进度条走完即自动运行安装包（手机若提示「安装未知应用」授权，开启后返回应用即自动继续安装）。
 
 ---
 
@@ -327,7 +362,7 @@ sequenceDiagram
 2. 打开应用并授予**相机权限**，默认进入「扫码」页。
 3. 切到「连接」页，稍候片刻，同一 Wi‑Fi 下的电脑会出现在「局域网中的电脑」列表，点击连接/配对并输入 6 位配对码。路由器禁用广播或跨网段时，点击「手动输入 IP 地址连接」（端口默认 `45679`）。
 4. 连接成功后回到「扫码」页：默认待机，对准条码后**单击**「扫码」键扫一个，或**按住**连续扫码，松开即停；按住满 5 秒自动锁定连续扫码，单击即解除。
-5. 升级：后续版本可在「设置 → 版本更新」中检查并安装，或由电脑端「检查更新」升级 PC 端。
+5. 升级：后续版本启动后会自动检测，有新版本时更新按钮变为绿色「● 发现新版本」；点击后查看更新内容 → 蓝色「更新」→ 绿色进度条下载并自动运行安装包；也可在「设置 → 版本更新」手动点击「检查更新」。
 
 > 模拟器中测试时，宿主机固定地址为 `10.0.2.2`（用户态网络不转发 LAN 广播，需手动输入 IP）。
 
@@ -495,7 +530,7 @@ cd android; .\gradlew.bat testDebugUnitTest assembleDebug
 - **PC 端实测**：使用脚本模拟手机完成配对、令牌重连、二维码 / 中文条码注入记事本并自动回车、焦点自动回退、重复扫描拦截、暂停接收、UDP offer、单实例唤醒、关闭面板后继续服务；发布版单文件独立启动与端口监听。
 - **Android 模拟器联调（Pixel_10，Android 16，x86_64）**：安装与相机授权、手动 `10.0.2.2` 连接、首次配对、令牌免密重连（重启电脑端后自动恢复）、虚拟场景识别 Code 128 条码 `DS-1704ZJ` 并键入电脑记事本、手动输入条码、历史记录与设置页。
 - **采集键专项（模拟器）**：待机 8 秒内画面中有条码但电脑端 0 条记录；单击产生 1 条后自动回待机；按压 1 秒处于「连续采集 · 松开停止」，继续按住满 5 秒自动转为「连续扫码已锁定 · 单击解除」，松手后仍保持锁定并继续产生记录，单击「扫码」键后恢复「采集已关闭 · 防误扫」；电脑端 `bridge.db` 的 `scans` 表与界面统计同步记录。
-- **在线升级专项（实测）**：服务端证书、`/api/version/{pc,android}`、`/files/...`、`/` 均由 `curl` 与浏览器验证；PC 端将临时元数据调为 v1.0.2 后实测发现新版本弹窗 → 下载 `%LOCALAPPDATA%\LanScanBridge\updates\LanScanBridge-1.0.2.exe` → 哈希与源文件一致 → 旧进程退出、新进程覆盖 `dist\pc\LanScanBridge.exe` 并以 `--show` 重启成功；Android 端将临时元数据调为 v1.0.2 后实测自动与手动检查发现新版本（显示 39.6 MB 与更新说明）→ 下载进度 → 文件经 SHA-256 校验后落盘 `files/updates/LanScanBridge-1.0.2.apk`（41,524,065 字节）→ 未授权时跳转「安装未知应用」→ 授权返回后点击「安装更新」经 `FileProvider` 拉起系统安装器「Update this app?」→ 确认后安装成功（`lastUpdateTime` 更新）。测试完成后元数据已恢复为 v1.0.1。
+- **在线升级专项（实测）**：服务端证书、`/api/version/{pc,android}`、`/files/...`、`/` 均由 `curl` 与浏览器验证；**PC** 端将临时元数据调为 v1.0.2 后，启动约 1.5 秒后台自动检查发现新版本，顶栏「检查更新」按钮变为绿色边框并显示「● 发现新版本」（圆点为绿色）；点击后弹出无边框深色主题弹窗「发现新版本 v1.0.2 / 当前版本 v1.0.1 · 升级包大小 73.2 MB」与更新内容，含红色「取消」与蓝色「更新」；点击「更新」后弹窗切换为绿色进度条与百分比（截屏 25% 状态）；下载完成（限速 3 MB/s 的临时测试链路）后弹窗自动关闭、旧进程退出、新版本自动运行并以 `--show` 重新显示控制面板，`%LOCALAPPDATA%\LanScanBridge\updates\LanScanBridge-1.0.2.exe` 与 `dist\pc\LanScanBridge.exe` 哈希均与测试发布包一致。**Android** 端将临时元数据调为 v1.0.2 后，设置页显示「发现新版本 v1.0.2（39.6 MB）」与绿色边框「● 发现新版本」按钮；点击弹出主题弹窗（标题「发现新版本 v1.0.2」、当前版本与包大小、更新内容、红色「取消」与蓝色「更新」）；点击「更新」后弹窗显示「正在下载 v1.0.2」、绿色进度条与百分比（截屏 21% / 31%）；下载完成并校验 SHA-256 后**自动**弹出系统安装器「Update this app? · LanScan Bridge」（无需再次点击）→ 点击「Update」→ 系统显示「App updated」→ 点击「Open」应用正常运行；另将 `REQUEST_INSTALL_PACKAGES` 置为忽略后复测权限分支：下载完成自动跳转「Install unknown apps → LanScan Bridge」设置页，授权后按返回键，应用 `onResume` 自动拉起安装器并安装成功。两条分支测试后均将服务端恢复为 v1.0.1 正式元数据并删除临时测试文件。
 - **更新服务发布一致性**：`qr.viclai.top` 上 `pc.json` / `android.json` 的 `size`、`sha256` 与实测发布包逐字节一致（PC 76,739,240 字节，`74b1bbb2…`；Android 41,524,065 字节，`38bbaf0f…`）。
 - **品牌图标专项**：PE 资源校验 `icon.ico` 7/7 帧原样嵌入；托盘空闲 / 已连接（青点）/ 暂停（琥珀点）三态截屏校验；控制面板顶栏、Android 桌面图标与设置页矢量 logo 截屏校验。
 - **尚未在真机验证**：物理手机与电脑同 Wi‑Fi 的 UDP 广播自动发现（PC 侧 UDP 响应与 Android 侧协议均已分别验证，模拟器用户态网络不转发 LAN 广播）；真机连续扫码手感与弱光 / 多码制识别。
@@ -510,7 +545,7 @@ cd android; .\gradlew.bat testDebugUnitTest assembleDebug
 - **电脑没有弹出主窗口**：这是默认的后台运行行为。双击托盘图标或再次运行 `LanScanBridge.exe --show` 即可打开面板。
 - **对准条码手机没有反应**：这是防误扫的默认行为——扫码页默认「采集已关闭」，需要**单击**「扫码」键扫一个条码，或**按住**连续扫码；同时确认顶部已连接电脑。
 - **不想一直按住，想持续扫码**：按住「扫码」键不要松手，满 5 秒后按钮变为「连续扫码已锁定」，此时松开手指仍会持续采集；扫完后再**单击**一次「扫码」键即可解除锁定回到待机。
-- **检查更新失败 / 想升级到新版本**：确认电脑或手机可访问 `https://qr.viclai.top`（可先用浏览器打开首页核对版本与下载文件）；PC 在控制面板顶栏点击「检查更新」，Android 在「设置 → 版本更新」点击「检查更新」。若企业网络拦截 443 端口或使用自签代理，请放行该域名后重试。
+- **检查更新失败 / 想升级到新版本**：确认电脑或手机可访问 `https://qr.viclai.top`（可先用浏览器打开首页核对版本与下载文件）；发现新版本时 PC 顶栏 / Android 设置页的更新按钮会变为绿色「● 发现新版本」，点击即可查看更新内容并更新；也可手动点击「检查更新」。若企业网络拦截 443 端口或使用自签代理，请放行该域名后重试。
 - **同一条码想连续扫两次**：把手机移开条码超过「防重复扫描间隔」（默认 1 秒）再对准即可，可在手机「设置」中调为 0.5 秒。
 - 更多步骤与界面说明见 [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md)。
 
