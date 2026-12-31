@@ -35,13 +35,8 @@
 
 ## 目录
 
-- [核心功能图解](#核心功能图解)
-  - [1. 采集键：默认待机，单击单扫，按住连扫，按满 5 秒锁定](#1-采集键默认待机单击单扫按住连扫按满-5-秒锁定)
-  - [2. 自动发现与安全配对](#2-自动发现与安全配对)
-  - [3. 离线识别、实时回执与历史记录](#3-离线识别实时回执与历史记录)
-  - [4. 设置、关于与品牌图标](#4-设置关于与品牌图标)
-  - [5. 版本检测与在线升级](#5-版本检测与在线升级)
-- [功能清单](#功能清单)
+- [功能亮点](#功能亮点)
+  - [默认值速查](#默认值速查)
 - [工作流程](#工作流程)
 - [快速开始](#快速开始)
 - [关于「模拟成 USB 扫码枪」的技术边界](#关于模拟成-usb-扫码枪的技术边界)
@@ -58,270 +53,40 @@
 
 ---
 
-## 核心功能图解
+## 功能亮点
 
-### 1. 采集键：默认待机，单击单扫，按住连扫，按满 5 秒锁定
+**手机负责扫，电脑负责「敲」**：手机与电脑在同一 Wi‑Fi 下自动发现并连接，扫码结果实时发送到电脑，由后台进程逐字符键入当前焦点窗口并自动回车——体验与 USB 扫码枪的键盘模式一致。
 
-手机扫码页**不会一打开就自动发送条码**。默认处于待机状态，相机只预览不解码；取景框下方的大号「**扫码**」键控制采集——单击单次采集、按住连续采集、按住满 5 秒自动锁定为连续扫码，锁定后单击即解除锁定：
-
-<table>
-  <tr>
-    <td align="center" width="25%">
-      <img src="docs/screenshots/android-scan-idle.png" width="185" alt="待机状态">
-      <br><b>待机（默认）</b>
-      <br><sub>只预览不解码，采集已关闭，避免误扫</sub>
-    </td>
-    <td align="center" width="25%">
-      <img src="docs/screenshots/android-scan-single.png" width="185" alt="单次采集">
-      <br><b>单击 · 单次采集</b>
-      <br><sub>对准一个条码，识别发送后自动回到待机</sub>
-    </td>
-    <td align="center" width="25%">
-      <img src="docs/screenshots/android-scan-continuous.png" width="185" alt="连续采集">
-      <br><b>按住 · 连续采集</b>
-      <br><sub>按住期间逐个扫码，松开立即停止</sub>
-    </td>
-    <td align="center" width="25%">
-      <img src="docs/screenshots/android-scan-locked.png" width="185" alt="连续扫码已锁定">
-      <br><b>按住满 5 秒 · 自动锁定</b>
-      <br><sub>松开后仍保持连续扫码，单击「扫码」键解除锁定</sub>
-    </td>
-  </tr>
-</table>
-
-| 状态 | 触发方式 | 取景框 / 状态胶囊 | 行为 | 退出条件 |
-| --- | --- | --- | --- | --- |
-| 待机 | 启动应用、离开扫码页、退到后台或断开连接 | 灰色 · 「采集已关闭 · 防误扫」 | 仅预览，不解码、不发送 | 单击或按住「扫码」键 |
-| 单次采集 | 单击「扫码」键 | 琥珀色 · 「单次采集 · 对准一个条码」 | 识别到第一个条码并发送后自动回到待机 | 识别成功 / 再次单击取消 |
-| 连续采集 | 按住「扫码」键（约 350 ms 长按阈值） | 青色 · 「连续采集 · 松开停止」 | 按住期间持续识别并逐条发送 | 松开按键（回待机）/ 按住满 5 秒进入锁定 |
-| 连续扫码已锁定 | 在连续采集中继续按住满 5 秒（`LOCK_HOLD_MS = 5000`） | 青色 · 「连续扫码已锁定 · 单击解除」 | 松开手指后仍持续识别并逐条发送，适合长时间批量扫码 | 单击「扫码」键解除并回待机；切页 / 退后台 / 断连自动复位 |
-
-- 取景框、状态胶囊与按钮配色随状态同步切换，并有轻微缩放与触感反馈；进入锁定瞬间有一颗更明显的触感提示。
-- 锁定只从连续采集进入（待机或单次采集长按不会跨过连续阶段直接锁定）；锁定状态下松开手指、继续识别条码都不会解除。
-- **帧级防重复**：同一条码持续停留在画面中只发送一次；只有连续多帧离开画面并超过「防重复扫描间隔」（0.5 / 1 / 2 秒）后才重新允许扫描，连续扫同款商品时把商品移开再对准即可。
-- 离开扫码页、应用退到后台或连接断开时，采集状态自动复位。
-
-**多码选择：冻结识别率最高的一帧，在固定画面上点选录入哪一个**
-
-采集过程中，若画面里同时识别到多个二维码、条形码或混合多码，应用不会擅自任选一个发送：后台会先对连续最多 3 帧 / 约 450 ms 内的多码画面按「识别到的不同码数量优先，其次识别框总面积（码更大更清晰）」评分，**挑出评分最高的一帧，把这一帧截图冻结显示在取景框内**并暂停实时识别；随后画面略微压暗，每个码的识别框中心叠加一个带脉冲缩放与扩散光环的绿色箭头图标（`img/QR_X.svg` 矢量重绘为 `ic_qr_select.xml`），顶部状态胶囊变为「画面已固定 · 点击绿色箭头录入」，取景框底部提示「扫描到多个码，请选择一个打开」；点击任意一个码上的图标即录入该码。**画面与图标位置在冻结后不再随镜头变化，手机移动也不会让图标偏移、消失或自动关闭选择。**
-
-<table>
-  <tr>
-    <td align="center">
-      <img src="docs/screenshots/android-multi-select.png" width="300" alt="取景框内多码选择">
-      <br><b>冻结画面内的多码选择</b>
-      <br><sub>高亮箭头图标固定在冻结截图里的码上，点击选择要打开的码</sub>
-    </td>
-  </tr>
-</table>
-
-- 图标位置由所选那一帧的 ML Kit 识别框换算到冻结截图坐标（分析与画面均为竖直画面、4:3 居中裁剪 `ContentScale.Crop`，与预览的 `FILL_CENTER` 映射一致），图标精确落在冻结画面的码上；相机分析分辨率提升至 4:3 约 1280×960（`ResolutionSelector`，高于 CameraX 默认 VGA），ML Kit 更容易在同一帧里同时解出多个码。
-- 冻结期间分析器丢弃新帧不再解码；选择完成并关闭选择层后才恢复实时识别。单次采集：点选后录入该码并回到待机；连续采集 / 连续扫码已锁定：点选后继续连续采集；选定码仍停留在画面中时不会重复录入，也不会立刻再次弹出选择，待其离开画面后恢复正常的逐条 / 多码选择流程。
-- 选择层不会因为镜头移开而自动消失；再次单击「扫码」键取消、退到后台、切页或断开连接会立即关闭选择层并恢复/停止采集。**单帧只识别到 1 个码时不会立即发送**：`SingleCodeGate` 会先等待约 0.12 秒且至少 2 帧的确认窗口，期间一旦出现含多个码的画面立即改走冻结选择，确认始终只有 1 个码才按普通单码流程发送，避免刚对准多码画面时因首帧只解出一个码而被抢先录入并退出单次采集。
-- 多码选择不会绕过原有的防误扫设计：采集处于待机时只预览不解码，也不会显示任何选择图标。
-
-### 2. 自动发现与安全配对
-
-<table>
-  <tr>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/android-connect.png" width="290" alt="连接页">
-      <br><b>连接页</b>
-      <br><sub>自动列出同一 Wi‑Fi 下正在运行的电脑，也支持手动输入 IP / 端口</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/android-pairing.png" width="290" alt="配对弹窗">
-      <br><b>首次配对</b>
-      <br><sub>输入电脑控制面板显示的 6 位配对码，配对后保存令牌免密重连</sub>
-    </td>
-  </tr>
-</table>
-
-- 手机每 1.5 秒广播一次 UDP `discover`，电脑单播回复 `offer`（服务名、实例 ID、端口、是否已配对），**广播中不包含配对码或令牌**；6 秒无响应自动从列表移除。
-- 首次连接输入电脑面板上的 6 位配对码；配对码每 5 分钟自动轮换、配对成功立即更换。
-- 配对成功后电脑签发 256 位随机令牌，手机保存在本地；下次发现该电脑自动免密重连（可在设置关闭自动连接）。
-- 配对失败有速率限制：单连接最多尝试 5 次；60 秒内全局失败 8 次锁定 60 秒。
-
-### 3. 离线识别、实时回执与历史记录
-
-<table>
-  <tr>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/android-scan-result.png" width="290" alt="扫码结果">
-      <br><b>扫码结果卡片</b>
-      <br><sub>识别后立即显示内容、码制、时间与电脑回执（已键入 / 已拦截 / 已暂停 / 失败）</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/android-history.png" width="290" alt="扫描记录">
-      <br><b>本机扫描记录</b>
-      <br><sub>Room / SQLite 保存最近 300 条，包含手动输入与投递状态</sub>
-    </td>
-  </tr>
-</table>
-
-- 识别全部在手机本地完成（ML Kit `barcode-scanning` 离线模型随 APK 打包），支持 **QR Code、Code 128 / 39 / 93、Codabar、ITF、EAN‑13 / 8、UPC‑A / E、PDF417、Aztec、Data Matrix** 等常见码制。
-- 识别成功发出短促提示音与振动；条码或二维码内容超长、异常时给出警告音。取景框始终显示最近一次扫描结果与电脑返回状态。
-- 无法扫码时可手动输入条码内容发送；记录页展示每条扫描的电脑名、时间与投递结果。
-- 电脑端对所有扫码记录串行写入 SQLite，并在控制面板统计今日扫描、已键入、重复拦截与暂停接收数量。
-
-### 4. 设置、关于与品牌图标
-
-<table>
-  <tr>
-    <td align="center" width="33%">
-      <img src="docs/screenshots/android-settings.png" width="230" alt="设置页">
-      <br><b>设置页</b>
-      <br><sub>设备名、提示音、振动、防重复间隔、自动连接与关于信息</sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="docs/screenshots/android-update.png" width="230" alt="版本更新卡片">
-      <br><b>版本更新</b>
-      <br><sub>后台自动检查 qr.viclai.top；发现新版本时按钮变为绿色边框「● 发现新版本」</sub>
-    </td>
-    <td align="center" width="34%">
-      <img src="docs/screenshots/android-about.png" width="300" alt="关于页矢量 logo">
-      <br><b>应用内品牌 logo</b>
-      <br><sub>由 <code>img/icon.svg</code> 转换的 VectorDrawable（含线性渐变），任意 DPI 清晰</sub>
-    </td>
-  </tr>
-</table>
-
-<table>
-  <tr>
-    <td align="center" width="55%">
-      <img src="docs/screenshots/android-launcher.png" width="390" alt="Android 桌面图标">
-      <br><b>Android 桌面启动图标</b>
-      <br><sub>自适应图标（渐变背景 + 前景位图 + Android 13+ 单色主题图层）</sub>
-    </td>
-    <td align="center" width="45%">
-      <img src="img/icon.png" width="120" alt="品牌图标">
-      <br><b>品牌源文件</b>
-      <br><sub><code>img/icon.svg</code> · <code>icon.png</code>（400×400）· <code>icon.ico</code>（7 档帧）</sub>
-    </td>
-  </tr>
-</table>
-
-> 以上截图均为模拟器联调实拍（Pixel_10，Android 16，虚拟场景相机识别到 Code 128 条码 `DS-1704ZJ`），PC 截图为 Windows 本机实测。模拟器使用手动 `10.0.2.2` 连接；真机在同一 Wi‑Fi 下会通过 UDP 广播自动出现在「局域网中的电脑」列表中。
-
-### 5. 版本检测与在线升级
-
-两端都内置版本检测与在线升级，升级文件统一托管在 **`https://qr.viclai.top`**（HTTPS，Let's Encrypt 证书，certbot 自动续期）。发现新版本时按钮统一变为**绿色边框「● 发现新版本」**（「●」为绿色）；点击后弹出与程序主题一致的更新窗口展示更新内容，提供蓝色「更新」与红色「取消」按钮；点击「更新」后显示绿色进度条与百分比，下载完成并校验 SHA-256 后**自动运行安装包**。
-
-<table>
-  <tr>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/pc-dashboard.png" width="420" alt="PC 控制面板顶栏绿色更新按钮">
-      <br><b>PC：顶栏「● 发现新版本」</b>
-      <br><sub>绿色边框 + 绿色 ●；启动后约 1.5 秒后台自动检查，点击即打开更新弹窗</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/android-update.png" width="300" alt="Android 版本更新卡片">
-      <br><b>Android：设置页「版本更新」卡片</b>
-      <br><sub>同样显示「发现新版本 vX（大小）」与绿色边框「● 发现新版本」按钮</sub>
-    </td>
-  </tr>
-</table>
-
-<table>
-  <tr>
-    <td align="center" width="33%">
-      <img src="docs/screenshots/pc-update-dialog.png" width="240" alt="PC 更新弹窗">
-      <br><b>PC 更新弹窗</b>
-      <br><sub>无边框深色主题卡：发现新版本、当前版本与包大小、更新内容、红色「取消」与蓝色「更新」</sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="docs/screenshots/pc-update-progress.png" width="240" alt="PC 下载进度">
-      <br><b>PC 下载进度</b>
-      <br><sub>点击「更新」后切换为绿色进度条与百分比；完成后自动校验 SHA-256 并运行安装程序</sub>
-    </td>
-    <td align="center" width="34%">
-      <img src="docs/screenshots/android-update-dialog.png" width="150" alt="Android 更新弹窗">
-      <br><b>Android 更新弹窗</b>
-      <br><sub>主题一致的弹窗：标题「发现新版本 vX」、更新内容滚动框、红色「取消」与蓝色「更新」</sub>
-    </td>
-  </tr>
-</table>
-
-<table>
-  <tr>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/android-update-progress.png" width="170" alt="Android 下载进度">
-      <br><b>Android 下载进度</b>
-      <br><sub>绿色进度条 + 百分比，下载同时校验 SHA-256</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/android-update-installer.png" width="170" alt="自动运行系统安装器">
-      <br><b>下载完成 → 自动运行安装包</b>
-      <br><sub>无需再次点击，直接经 FileProvider 拉起系统安装器（Update this app?）</sub>
-    </td>
-  </tr>
-</table>
-
-| 平台 | 入口 | 流程与要点 |
-| --- | --- | --- |
-| PC | 控制面板顶栏「检查更新」；发现新版本时变为绿色边框「**● 发现新版本**」 | 启动约 1.5 秒后台静默 `GET /api/version/pc`（失败不打扰）；点击按钮：有可用更新直接打开更新弹窗，否则手动复查并主题提示「已是最新版本」/失败原因。弹窗（`UpdateDialog.xaml`，无边框深色主题卡，可拖动）展示版本号、当前版本与升级包大小、更新内容；点击蓝色「更新」→ 弹窗切换为绿色进度条与百分比（`UpdateButtonText` 同步为「下载中 N%」），下载到 `%LOCALAPPDATA%\LanScanBridge\updates\LanScanBridge-<版本>.exe` 并边下边算 SHA-256，不匹配即删除报错；校验通过后显示「下载完成，正在自动运行安装程序…」→ 弹窗关闭、旧进程退出并自动运行新版本（`--apply-update <旧进程 PID> <目标路径>`，等待旧进程退出后覆盖安装路径并 `--show` 重启）；红色「取消」或 Esc 关闭弹窗，不下载 |
-| Android | 设置页「**版本更新**」卡片；应用启动约 1.5 秒后台静默检查 | 发现新版本后卡片显示「发现新版本 vX（大小）」与绿色边框「**● 发现新版本**」按钮；点击弹出主题一致的 `AlertDialog`（`UpdateDialog.kt`）：标题「发现新版本 vX」、当前版本与包大小、更新内容滚动框、红色「取消」与蓝色「更新」；点击「更新」→ 弹窗切换为绿色进度条 + 百分比（「正在下载 vX」），下载至应用私有目录 `files/updates/LanScanBridge-<版本>.apk`（先写 `.part`）并校验 SHA-256 → 下载完成**自动**经 `FileProvider` 拉起系统安装器（无需再次点击）；若未授予「安装未知应用」权限，自动跳转系统「Install unknown apps」设置页，授权后返回应用（`onResume`）即自动拉起安装器；校验失败删除文件并在弹窗内提示错误，下载中不可关闭弹窗 |
-
-**服务端（`qr.viclai.top`，Nginx + Let's Encrypt）**
-
-| 路径 | 内容 |
+| 核心功能 | 亮点说明 |
 | --- | --- |
-| `GET /api/version/pc`、`/api/version/android` | 版本元数据 JSON（`Cache-Control: no-store`），字段：`platform`、`version`、`versionCode`、`url`、`size`、`sha256`、`notes`、`mandatory`、`publishedAt` |
-| `GET /files/pc/LanScanBridge-<版本>.exe` | PC 发布包（自包含单文件） |
-| `GET /files/android/LanScanBridge-<版本>-debug.apk` | Android 安装包 |
-| `GET /` | 下载首页：两平台版本、更新说明、文件大小与 SHA-256 校验值 |
+| **后台常驻 · 自动连接** | PC 端默认后台运行、托盘常驻，不弹主窗口；手机自动发现同一 Wi‑Fi 下的电脑，首次输入 6 位配对码，之后凭 256 位令牌免密重连，电脑意外关闭重启后自动恢复 |
+| **扫码键 · 防误扫** | 默认待机只预览不解码；**单击**扫一个、**按住**连续扫、**按住满 5 秒自动锁定**为连续扫码（松开手指仍继续，单击「扫码」键解除） |
+| **多码冻结选择** | 取景框同时出现多个二维码 / 条码时，自动连拍选出识别效果最好的一帧并**截图冻结**，每个码上显示绿色箭头图标，点击选择要录入的那一个；**移动手机不影响选择** |
+| **离线识别 · 多码制** | ML Kit 离线模型，支持 QR、Code 128 / 39 / 93、Codabar、ITF、EAN‑13 / 8、UPC‑A / E、PDF417、Aztec、Data Matrix 等；帧级防重复，同一条码停留在画面中只发送一次 |
+| **实时回执 · 自动回车** | 电脑串行去重、写入 SQLite 后通过 `SendInput` 键入前台窗口并回车；手机实时显示回执（已键入 / 已拦截 / 已暂停 / 失败），支持手动补录与扫描历史 |
+| **版本检测 · 在线升级** | 两端启动后自动检查新版本：按钮变为绿色边框「**● 发现新版本**」→ 主题更新弹窗（蓝色「更新」/ 红色「取消」）→ 绿色进度条与百分比 → 校验 SHA‑256 后自动运行安装包 |
 
-元数据示例：
+<table>
+  <tr>
+    <td align="center" width="44%">
+      <img src="docs/screenshots/android-multi-select.png" width="320" alt="多码冻结选择">
+      <br><b>多码冻结选择</b>
+      <br><sub>冻结识别效果最好的一帧，点击码上的绿色箭头选择录入</sub>
+    </td>
+    <td align="center" width="28%">
+      <img src="docs/screenshots/android-scan-idle.png" width="150" alt="待机防误扫">
+      <br><b>默认待机 · 防误扫</b>
+      <br><sub>只预览不解码，单击「扫码」开始采集</sub>
+    </td>
+    <td align="center" width="28%">
+      <img src="docs/screenshots/android-scan-locked.png" width="150" alt="连续扫码已锁定">
+      <br><b>按住满 5 秒 · 锁定连续扫码</b>
+      <br><sub>松开手指仍继续，单击「扫码」键解除</sub>
+    </td>
+  </tr>
+</table>
 
-```json
-{
-  "platform": "android",
-  "version": "1.0.3",
-  "versionCode": 4,
-  "url": "https://qr.viclai.top/files/android/LanScanBridge-1.0.3-debug.apk",
-  "size": 41400564,
-  "sha256": "444fa7b78d655049b02deef5129a7be723e11612617e0f2a31517ea5fa17cf79",
-  "notes": "1. 取景框内同时识别到多个二维码 / 条码 / 混合多码时，自动连拍选出识别效果最好的一帧并冻结截图，在冻结画面上点击绿色箭头图标选择录入；冻结后移动手机不影响选择。……",
-  "mandatory": false,
-  "publishedAt": "2026-12-31T17:34:44Z"
-}
-```
-
-- 安全约束：两端只接受 **HTTPS** 下载地址；客户端下载完成后必须与元数据 `sha256` 一致才会应用升级；PC 侧在任何时候都能继续以旧版本运行，只有确认后才下载与替换。
-- 证书与续期：`/etc/letsencrypt/live/qr.viclai.top/`（Let's Encrypt，有效期至 2027-03-31）；服务器上 `certbot-renew.timer` 自动续期，并通过 `/etc/letsencrypt/renewal-hooks/deploy/sync-viclai.sh` 在续期后执行 `nginx -t && nginx -s reload`。
-- 运维：发布新版本时，把安装包上传到 `/www/wwwroot/qr.viclai.top/files/<平台>/`，更新 `/www/wwwroot/qr.viclai.top/api/version/{pc,android}.json` 中的 `version`、`url`、`size`、`sha256`、`notes` 即可，无需重启服务。
-
----
-
-## 功能清单
-
-### Windows 后台接收端（C# / WPF / .NET 10）
-
-| 模块 | 能力 |
-| --- | --- |
-| 后台运行 | 启动不弹主窗口，托盘常驻（不占任务栏）；关闭控制面板仅隐藏，服务继续监听；单实例运行，二次启动或 `--show` 唤起面板；支持开机自启（写入 `HKCU\...\Run`） |
-| 发现与配对 | UDP 45678 响应 `discover` 并单播 `offer`；6 位配对码 5 分钟轮换；配对成功签发 256 位令牌并立即更换配对码；令牌仅保存 SHA‑256 摘要 |
-| 会话与安全 | TCP 45679 会话状态机（`hello → pair → scan`）；首消息 10 s、配对等待 6 min、已认证空闲 75 s、写超时 10 s；超长帧直接断开；限流与锁定 |
-| 扫码处理 | 串行化写入 SQLite；同一设备同一内容在防重窗口（默认 400 ms，可调 0–5000 ms）内且此前已成功键入则拦截为 `duplicate`；暂停接收期间记录为 `paused` 且不抑制恢复后的扫描；注入失败不抑制重试 |
-| 键盘楔入 | Win32 `SendInput` 的 `KEYEVENTF_UNICODE` 逐 UTF‑16 单元键入，回车发送 `VK_RETURN`；字符间隔 0–100 ms 可调；`ForegroundWindowTracker` 每 150 ms 记录最后的外部前台窗口，焦点停留在本程序或系统 Shell 时自动切回再输入（可关闭） |
-| 控制面板 | 顶栏版本徽标 + 「检查更新」、连接状态胶囊、大号配对码 + 有效期进度条 + 刷新 / 复制、USB 扫码枪模拟设置、今日统计、最近 200 条扫描记录、已配对手机管理（移除即吊销令牌并断开）、网络摘要、开机自启开关、隐藏到托盘 / 退出 |
-| 版本更新 | 启动约 1.5 秒后台静默检查 + 顶栏「检查更新」手动复查（`qr.viclai.top/api/version/pc`）；发现新版本顶栏按钮变绿色边框「● 发现新版本」→ 点击弹出主题一致的 `UpdateDialog`（更新内容、蓝「更新」/ 红「取消」）→ 绿色进度条与百分比 → 下载到 `%LOCALAPPDATA%\LanScanBridge\updates\` 并校验 SHA-256 → 下载完成自动运行新版本（`--apply-update` 自替换并重启）。`MainViewModel.cs` / `UpdateDialog.xaml` / `Updates.cs` / `UpdateInstaller.cs` |
-| 托盘菜单 | 打开控制面板、复制当前配对码、暂停 / 恢复注入、退出；配对请求、手机连接与后台运行均有气泡提示；空闲 / 已连接（青点）/ 暂停注入（琥珀点）三态图标 |
-| 品牌与存储 | EXE 图标与 7 档帧 `app.ico`；400×400 窗口 / 任务栏图标；顶栏以 XAML 矢量重绘 `icon.svg`；SQLite 数据库 `%LOCALAPPDATA%\LanScanBridge\bridge.db`（WAL） |
-
-### Android 扫码端（Kotlin / Jetpack Compose / Room）
-
-| 模块 | 能力 |
-| --- | --- |
-| 采集键 | `CaptureController` 状态机（待机 / 单次 / 连续 / 已锁定）：默认待机，单击单扫、再次单击取消，识别成功后自动回待机；按住连续扫、松开停止；连续按住满 5 秒锁定为持续连续扫码，松开不解除，单击「扫码」键解除；离开页面 / 退后台 / 断连自动复位 |
-| 扫码识别 | CameraX `PreviewView` + `ImageAnalysis`（`KEEP_ONLY_LATEST`）+ ML Kit `barcode-scanning:17.3.0`（`FORMAT_ALL_FORMATS`，离线）；待机时跳过解码以省电；带取景框覆盖层、状态胶囊、结果卡片与手动输入框；每个码附带归一化识别框，供多码选择图标定位 |
-| 多码选择 | `MultiCodeFramePicker` / `MultiCodeChooser` / `SingleCodeGate`（`MultiCode.kt`）+ `BarcodeAnalyzer` + `StillFrame.kt`：出现 ≥2 个不同码时在最多 3 帧 / 450 ms 内评分（不同码数量优先、识别框总面积其次）选出最佳帧，复制该帧 YUV 并转为竖直 `Bitmap` 冻结展示；单码帧先经约 2 帧 / ≥120 ms 确认窗口再上报，期间出现多码帧立即转入冻结（避免多码画面首帧只解出一个码时被抢录入）；相机分析分辨率提升到 4:3 约 1280×960 以提高同帧多码识别率；`MultiCodeOverlay` 在冻结截图上叠加脉冲缩放 / 扩散光环的 `QR_X` 绿色箭头图标，胶囊「画面已固定 · 点击绿色箭头录入」、底部「扫描到多个码，请选择一个打开」；冻结期间分析器暂停解码并忽略新帧（移动手机不影响选择），关闭选择层（`selectMultiCode` / 取消 / 离页 / 断连）后释放恢复；选定码离开画面前保持抑制（`heldCode` 防止连续模式反复弹窗） |
-| 防重复 | `ScanDebounce` 帧级判定：持续在画面中的条码只发一次；移开超过设定间隔（0.5 / 1 / 2 s）后才允许再次扫描；同帧多码交由冻结画面等待点选，选定码在离开画面前保持抑制（`heldCode` / `isHoldingInView` 防止连续模式反复弹窗） |
-| 连接与发现 | `DiscoveryManager` 1.5 s 探测 / 6 s TTL；`BridgeClient` 负责配对、令牌认证、15 s 心跳（8 s pong 超时）、指数退避重连（1 / 2 / 3 / 5 s）、已配对电脑自动重连；支持手动 IP / 端口 |
-| 页面 | 扫码、连接、记录、设置四个标签页；记录页展示最近 300 条（Room）；设置页含设备名、提示音、振动、防重间隔、自动连接、版本更新与关于 |
-| 版本更新 | 启动后约 1.5 秒静默检查 + 设置页手动检查（`GET /api/version/android`，`versionCode` 优先）；发现新版本卡片显示「发现新版本 vX（大小）」与绿色边框「● 发现新版本」按钮 → 点击弹出主题一致的 `UpdateDialog`（更新内容、蓝「更新」/ 红「取消」）→ 绿色进度条与百分比 → 下载至 `files/updates/` 并校验 SHA-256 → 下载完成自动经 `FileProvider` 拉起系统安装器；未授权时跳转「安装未知应用」设置页，授权返回（`onResume`）后自动拉起安装器（`UpdateChecker.kt` / `ui/UpdateDialog.kt`） |
-| 反馈 | `ToneGenerator` 蜂鸣 + 振动；识别成功短促提示，异常为警告音 |
-| 品牌与存储 | 自适应启动图标（108 dp 画布 / 72 dp 内容区 + 渐变背景 + 单色主题图层）、圆形备用图标；设置页「关于」使用 `icon.svg` 转换的矢量 logo；Room 数据库 `lanscan.db`（`scan_records`、`known_hosts`）与 `SharedPreferences("lanscan_settings")` |
+> 更多界面截图（连接、配对、记录、设置、关于、版本更新等）见 [`docs/screenshots/`](docs/screenshots/)，详细操作说明见 [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md)。
 
 ### 默认值速查
 
@@ -543,6 +308,8 @@ cd android; .\gradlew.bat testDebugUnitTest assembleDebug
 ```
 
 > PC 发布包为 Windows x64 自包含单文件（无需安装 .NET）；Android 发布包为 debug 签名，可直接侧载安装。如需正式签名，请在 `android/app/build.gradle.kts` 中配置自己的 release keystore 后执行 `assembleRelease`。
+
+> 发布新版本：将安装包上传到服务器 `/www/wwwroot/qr.viclai.top/files/<平台>/`，更新 `/api/version/{pc,android}.json` 中的 `version`、`url`、`size`、`sha256`、`notes` 即可，无需重启服务（更新服务由 Nginx + Let's Encrypt 提供，证书自动续期）。
 
 ---
 
