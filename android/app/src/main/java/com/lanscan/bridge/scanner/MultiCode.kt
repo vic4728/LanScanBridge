@@ -160,6 +160,66 @@ class MultiCodeFramePicker<T>(
 }
 
 /**
+ * Holds a lone-code frame back for a short confirmation window so a frame showing several codes
+ * can take over before a single-code scan is committed.
+ *
+ * ML Kit does not always decode every barcode of a scene in the first frames after aiming (or
+ * right after capture is armed): those frames often report only one of several visible codes.
+ * Reporting such a frame at once emits that code and, in single-capture mode, disarms capture
+ * before the multi-code frame ever arrives, so the frozen selection only opened after several
+ * taps. The gate therefore keeps a lone-code frame until at least [minFrames] consecutive frames
+ * spanning at least [minMs] confirm it, always forwarding the latest frame. The analyzer drops
+ * the pending frame as soon as a multi-code frame, an empty frame or a frozen selection takes
+ * over.
+ */
+class SingleCodeGate<T>(
+    private val minFrames: Int = DEFAULT_MIN_FRAMES,
+    private val minMs: Long = DEFAULT_MIN_MS,
+) {
+    private var pending: T? = null
+    private var frames = 0
+    private var startedAtMs = 0L
+
+    val hasPending: Boolean
+        get() = pending != null
+
+    /**
+     * Consumes a lone-code frame observed at [nowMs]. Returns the confirmed frame to report, or
+     * null while the confirmation window is still open.
+     */
+    fun consider(frame: T, nowMs: Long): T? {
+        if (pending == null) {
+            pending = frame
+            frames = 1
+            startedAtMs = nowMs
+            return null
+        }
+        frames += 1
+        pending = frame
+        if (frames >= minFrames && nowMs - startedAtMs >= minMs) {
+            pending = null
+            frames = 0
+            return frame
+        }
+        return null
+    }
+
+    /** Forgets a pending lone-code frame without reporting it. */
+    fun reset() {
+        pending = null
+        frames = 0
+    }
+
+    companion object {
+        /** Frames a lone code must persist for; the first frame is held, the next one confirms. */
+        const val DEFAULT_MIN_FRAMES = 2
+
+        /** Minimum time a lone code must persist so at least one more frame can reveal other codes. */
+        const val DEFAULT_MIN_MS = 120L
+    }
+}
+
+/**
  * Holds the codes of one frozen still frame while the user decides which one to enter. The
  * candidates and their boxes are captured once and never updated by later camera frames, so
  * moving the phone cannot shift, drop or flicker the selection markers; the chooser stays open

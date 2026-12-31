@@ -27,6 +27,12 @@ import java.util.concurrent.Executor
  * UI shows the frozen still) until the caller ends the selection via [releaseFrozen] or capture
  * is switched off. That way the picture and the marker positions stay fixed no matter how the
  * phone moves while the user is choosing a code.
+ *
+ * Single-code confirmation: a frame that decodes only one code is held back by [SingleCodeGate]
+ * for a few frames (at least [SingleCodeGate.DEFAULT_MIN_MS]) before it is reported through
+ * [onFrame]. ML Kit often reports only one of several visible codes in the first frames, so this
+ * short pause lets a multi-code frame take over instead of committing the lone code and disarming
+ * single capture. Empty frames and frames containing the held code bypass the gate.
  */
 class BarcodeAnalyzer(
     private val executor: Executor,
@@ -47,6 +53,7 @@ class BarcodeAnalyzer(
         maxFrames = BURST_MAX_FRAMES,
         maxWaitMs = BURST_MAX_WAIT_MS,
     )
+    private val singleGate = SingleCodeGate<FrameScan>()
 
     /** True while a multi-code burst is collecting frames (on the analyzer executor). */
     private var burstActive = false
@@ -115,10 +122,22 @@ class BarcodeAnalyzer(
         val held = heldCode()
         val suppressed = held != null && found.any { it.code == held }
         if (usable.size >= MultiCodeChooser.MIN_CANDIDATES && !suppressed) {
+            singleGate.reset()
             startBurst(found, aspect, now, imageProxy)
             return
         }
-        onFrame(FrameScan(found, aspect))
+        val frame = FrameScan(found, aspect)
+        if (found.isEmpty() || suppressed) {
+            // No code in view (lets the debounce re-arm) or the held code is still visible (its
+            // frames are ignored anyway): report at once without touching the gate.
+            singleGate.reset()
+            onFrame(frame)
+            return
+        }
+        // A lone code: hold it for a short confirmation so a frame that also shows other codes
+        // gets the chance to open the frozen multi-code selection before this code is committed.
+        val confirmed = singleGate.consider(frame, now)
+        if (confirmed != null) onFrame(confirmed)
     }
 
     private fun startBurst(
@@ -166,6 +185,7 @@ class BarcodeAnalyzer(
         burstActive = false
         burstToken += 1
         picker.reset()
+        singleGate.reset()
     }
 
     /** Called by the UI once the selection overlay is dismissed: resume live decoding. */
@@ -179,6 +199,7 @@ class BarcodeAnalyzer(
         burstActive = false
         holding = false
         picker.reset()
+        singleGate.reset()
         runCatching { scanner.close() }
     }
 
@@ -187,7 +208,7 @@ class BarcodeAnalyzer(
         const val BURST_MAX_FRAMES = 3
 
         /** Maximum time a multi-code burst waits for better frames before freezing. */
-        const val BURST_MAX_WAIT_MS = 300L
+        const val BURST_MAX_WAIT_MS = 450L
 
         /** Maps ML Kit's integer format constants to the canonical upper-case names used by the protocol. */
         fun formatName(raw: Int): String = when (raw) {

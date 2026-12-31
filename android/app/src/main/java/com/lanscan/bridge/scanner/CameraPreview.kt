@@ -2,10 +2,14 @@ package com.lanscan.bridge.scanner
 
 import android.os.Handler
 import android.os.Looper
+import android.util.Size
 import androidx.camera.core.AspectRatio
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.runtime.Composable
@@ -23,12 +27,21 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
 
 /**
+ * Analysis target resolution: 4:3 and about 1.2 MP. CameraX would otherwise analyse VGA frames,
+ * where ML Kit frequently decodes only one of several visible codes per frame; a sharper frame
+ * lets it report every code at once (and decode more reliably) so the multi-code freeze opens on
+ * the first attempt. The fallback rule never drops below the bound while a larger 4:3 size exists.
+ */
+private val ANALYSIS_TARGET_SIZE = Size(1280, 960)
+
+/**
  * Live back-camera preview plus barcode analysis. Barcode callbacks are marshalled onto the main
  * thread. [isActive] gates the analysis so frames are only decoded while capture is enabled;
  * camera failures (no permission, missing camera) are swallowed so the host screen keeps working
  * for manual entry. Preview and analysis share the same 4:3 aspect ratio so barcode boxes map
  * straight onto the centre-cropped preview / frozen still used for the multi-code selection
- * markers.
+ * markers; analysis runs at [ANALYSIS_TARGET_SIZE] rather than VGA so several codes are decoded
+ * in one frame.
  *
  * When several codes are detected the analyzer freezes the best frame and reports it through
  * [onFrozen]; while [isChoosing] is true the frozen still is on screen and live decoding pauses.
@@ -82,7 +95,17 @@ fun CameraPreview(
                         it.setSurfaceProvider(previewView.surfaceProvider)
                     }
                 val analysis = ImageAnalysis.Builder()
-                    .setTargetAspectRatio(AspectRatio.RATIO_4_3)
+                    .setResolutionSelector(
+                        ResolutionSelector.Builder()
+                            .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+                            .setResolutionStrategy(
+                                ResolutionStrategy(
+                                    ANALYSIS_TARGET_SIZE,
+                                    ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
+                                )
+                            )
+                            .build()
+                    )
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
                     .build()

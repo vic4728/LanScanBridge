@@ -5,6 +5,7 @@ import com.lanscan.bridge.scanner.MultiCodeFramePicker
 import com.lanscan.bridge.scanner.NormalizedBox
 import com.lanscan.bridge.scanner.ScanDebounce
 import com.lanscan.bridge.scanner.ScannedCode
+import com.lanscan.bridge.scanner.SingleCodeGate
 import com.lanscan.bridge.scanner.mapBoxToPreview
 import com.lanscan.bridge.scanner.multiCodeCandidates
 import com.lanscan.bridge.scanner.multiCodeScore
@@ -241,6 +242,43 @@ class MultiCodeTest {
         assertNull(normalizeBoundingBox(320, 10, 400, 80, 320, 240))
         assertNull(normalizeBoundingBox(100, 100, 100, 120, 320, 240))
         assertNull(normalizeBoundingBox(0, 0, 10, 10, 0, 240))
+    }
+
+    @Test
+    fun singleCodeGateHoldsTheFirstLoneFrameUntilAConfirmationFrame() {
+        val gate = SingleCodeGate<String>(minFrames = 2, minMs = 100)
+        assertFalse(gate.hasPending)
+        // The first lone-code frame is held back so a multi-code frame can still take over.
+        assertNull(gate.consider("lone-1", 1_000))
+        assertTrue(gate.hasPending)
+        // A second frame after the confirmation window reports the latest frame and starts over.
+        assertEquals("lone-2", gate.consider("lone-2", 1_120))
+        assertFalse(gate.hasPending)
+        assertNull(gate.consider("next-lone-1", 1_200))
+    }
+
+    @Test
+    fun singleCodeGateKeepsWaitingUntilTheConfirmationTimeElapses() {
+        val gate = SingleCodeGate<String>(minFrames = 2, minMs = 100)
+        assertNull(gate.consider("f1", 0))
+        // Enough frames, but a 30 fps burst is still too fast to rule out another code showing up.
+        assertNull(gate.consider("f2", 33))
+        assertNull(gate.consider("f3", 66))
+        assertNull(gate.consider("f4", 99))
+        assertEquals("f5", gate.consider("f5", 100))
+        assertFalse(gate.hasPending)
+    }
+
+    @Test
+    fun singleCodeGateDropsPendingFrameOnReset() {
+        val gate = SingleCodeGate<String>(minFrames = 2, minMs = 0)
+        assertNull(gate.consider("A", 10))
+        assertTrue(gate.hasPending)
+        gate.reset()
+        assertFalse(gate.hasPending)
+        // After a reset (multi-code frame / capture stopped) the next lone code needs confirming again.
+        assertNull(gate.consider("A", 20))
+        assertEquals("A", gate.consider("A", 30))
     }
 
     @Test
