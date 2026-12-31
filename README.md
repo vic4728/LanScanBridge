@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/badge/Storage-SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite">
   <img src="https://img.shields.io/badge/Protocol-JSON%20Lines%20v1-0EA5E9?style=flat-square" alt="Protocol">
   <img src="https://img.shields.io/badge/Version-1.0.3-14B8A6?style=flat-square" alt="Version">
-  <img src="https://img.shields.io/badge/License-MIT-22C55E?style=flat-square&logo=opensourceinitiative&logoColor=white" alt="License: MIT">
+  <img src="https://img.shields.io/badge/License-GPL--3.0-22C55E?style=flat-square&logo=opensourceinitiative&logoColor=white" alt="License: GPL-3.0">
 </p>
 
 <p align="center">
@@ -362,7 +362,7 @@ LanScanBridge
 ├─ scripts/                         build-pc.ps1、build-android.ps1、firewall-allow.ps1
 ├─ 服务端（qr.viclai.top）            Nginx 站点 /www/server/panel/vhost/nginx/qr.viclai.top.conf，静态目录 /www/wwwroot/qr.viclai.top
 ├─ img/                             品牌图标源文件（icon.svg / icon.png / icon.ico）
-├─ LICENSE                          MIT 开源许可证
+├─ LICENSE                          GPL-3.0 开源许可证
 └─ README.md
 ```
 
@@ -380,10 +380,11 @@ LanScanBridge
 
 ## 开源许可
 
-本项目以 **MIT License** 开源，许可证全文见 [`LICENSE`](LICENSE)。
+本项目以 **GNU General Public License v3.0（GPL-3.0）** 开源，许可证全文见 [`LICENSE`](LICENSE)。Copyright (c) 2026-2027 vic4728。
 
-- **允许**：免费使用（含商业用途）、复制、修改、合并、发布、分发、再许可和销售软件副本。
-- **条件**：在软件及副本中保留版权声明与许可声明（即 `LICENSE` 中的版权与许可文本）。
-- **免责**：软件按「现状」提供，不附带任何明示或暗示的担保；作者或版权持有人不对使用或其他行为产生的任何索赔、损害或其他责任负责。
+- **允许**：出于任何目的运行、学习、修改与分发本软件（含商业使用）以及分发修改后的版本。
+- **条件**：分发本软件及其衍生作品时，必须以 GPL-3.0 许可公开完整对应源码，保留版权声明与许可声明并附带相同的许可证全文；修改过的文件须标明已修改；若以修改版提供网络交互服务，须向用户提供对应源码。
+- **不含担保**：软件按「现状」提供，不附带任何明示或暗示的担保；作者或版权持有人不对使用或其他行为产生的任何索赔、损害或其他责任负责。
+- **兼容性**：GPL-3.0 为强著佐权（Copyleft）许可，分发包含本软件的衍生作品时须整体遵循 GPL-3.0，不能改用更宽松的许可或闭源发布。
 
 > 说明：Android 端使用的 CameraX、ML Kit、Jetpack Compose 等第三方组件遵循其各自的许可协议（如 Apache License 2.0），本项目不改变这些组件的许可条款。
